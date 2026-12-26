@@ -5,6 +5,7 @@ from pathlib import Path
 
 folder = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{folder}/test.db"
+os.environ["BOLSETU_DATA"] = folder
 os.environ["BOLSETU_MODE"] = "practice"
 os.environ["SARVAM_API_KEY"] = ""
 

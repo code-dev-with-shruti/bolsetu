@@ -2,8 +2,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
-.speech-cache/
 *.db
 *.db-journal
 .DS_Store
-voices/

@@ -84,6 +84,14 @@
   th { text-align:left; color:var(--soft); font-weight:600; }
   th, td { padding:8px 6px; border-bottom:1px solid var(--line); }
   td + td, th + th { text-align:right; font-variant-numeric:tabular-nums; }
+  #history { max-height:420px; overflow-y:auto; }
+  #history div { padding:8px 12px; border-radius:10px; margin:0 0 8px; max-width:85%; width:fit-content; background:#eef2f7; }
+  #history .shopkeeper { margin-left:auto; background:#fbe9ec; }
+  #history time { display:block; font-size:13px; color:var(--soft); }
+  .left { display:grid; gap:24px; min-width:0; }
+  #costForm { flex-wrap:wrap; margin:0 0 16px; }
+  #costForm select, #costForm input { flex:1 1 140px; border:1px solid #8b93a5; border-radius:8px; padding:10px 12px; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin-top:16px; } .check input { flex:none; width:20px; height:20px; margin-top:2px; }
   .scroll { overflow-x:auto; } details { margin-top:18px; } summary { cursor:pointer; }
   @media (max-width:820px) { #board { grid-template-columns:minmax(0,1fr) !important; } nav { padding:12px 14px 0; } }
   @media (max-width:820px) { main { grid-template-columns:minmax(0,1fr); padding:14px; } .talk { min-height:460px; } }
@@ -96,7 +104,7 @@
 <nav><button type="button" data-view="khata" aria-pressed="true" data-t="khata"></button>
   <button type="button" data-view="board" aria-pressed="false" data-t="board"></button></nav>
 <main id="khata">
-  <section class="talk">
+  <div class="left"><section class="talk">
     <div class="row"><div class="who" data-t="youSaid"></div><div id="heard"></div></div>
     <div id="reply" class="row" aria-live="polite">
       <div id="say"></div>
@@ -112,6 +120,7 @@
     </div>
     <form id="typed"><input id="text" maxlength="500" aria-label="Type instead"><button data-t="send"></button></form>
   </section>
+  <section><h2 data-t="history"></h2><div id="history"></div></section></div>
   <section class="book">
     <div><h2 data-t="credit"></h2><div id="customers"></div></div>
     <div><h2 data-t="stock"></h2><div id="products"></div></div>
@@ -131,9 +140,13 @@
     <div class="note" id="sample"></div>
   </section>
   <section><h2 data-t="salesChart"></h2><div class="legend"><span><i style="background:#257de0"></i><span data-t="cash"></span></span><span><i style="background:#f47230"></i><span data-t="onCredit"></span></span></div><div class="chart" id="salesChart"></div></section>
-  <section><h2 data-t="profitChart"></h2><div class="legend"><span data-t="profitNote"></span></div><div class="chart" id="profitChart"></div></section>
+  <section><h2 data-t="profitChart"></h2><div class="legend"><span><i style="background:#257de0"></i><span data-t="profit"></span></span><span><i style="background:#ee7fac"></i><span data-t="costs"></span></span></div><div class="chart" id="profitChart"></div></section>
   <section><h2 data-t="creditChart"></h2><div class="legend"><span><i style="background:#f47230"></i><span data-t="given"></span></span><span><i style="background:#00b894"></i><span data-t="repaid"></span></span></div><div class="chart" id="creditChart"></div></section>
-  <section><h2 data-t="tips"></h2><ul class="tips" id="tips"></ul></section>
+  <section><h2 data-t="costsTitle"></h2>
+    <form id="costForm"><select id="costKind" data-label="costKind"></select><input id="costName" maxlength="40"><input id="costAmount" type="number" inputmode="numeric" min="1" max="1000000" step="1" required><input id="costDay" type="date" data-label="date"><button data-t="add"></button></form>
+    <div id="costStatus" role="status"></div><div class="scroll" id="costs"></div>
+    <label class="check"><input type="checkbox" id="makes"><span data-t="makes"></span></label></section>
+  <section class="wide"><h2 data-t="tips"></h2><ul class="tips" id="tips"></ul></section>
   <section class="wide"><h2 data-t="items"></h2><div class="scroll" id="items"></div>
     <details><summary data-t="table"></summary><div class="scroll" id="numbers"></div></details></section>
 </main>
@@ -150,34 +163,38 @@ const TEXT = {
     send:"Send", type:"Or type: Ramesh ne 500 ka udhaar liya", credit:"Credit (udhaar)", stock:"Stock", saved:"Saved entries",
     none:"Nothing saved yet.", undone:"undone", speaking:"🔊 Speaking with Sarvam Bulbul v4", noVoice:"No voice: ",
     week:"Week", month:"Month", year:"Year", profit:"Profit on goods", sales:"Sales", given:"Credit given", repaid:"Credit repaid",
-    bought:"Goods bought", before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
+    bought:"Goods bought", net:"Profit after costs", costs:"Costs", costsTitle:"Shop costs", costKind:"Kind of cost", costName:"For what? (optional)", costNameMust:"For what?", amount:"Amount ₹", add:"Add", total:"Total", noCosts:"No costs recorded in this period.",
+    makes:"I make what I sell, such as tea or snacks. Count the full sale as earnings, and enter raw materials as costs.",
+    history:"Conversation", noHistory:"What you say is kept here.", before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
     beforePast:"vs the one before", read:"🔊 Read it to me", salesChart:"Sales", cash:"Cash", onCredit:"On credit",
-    profitChart:"Profit on goods", profitNote:"Selling price minus buying price. Rent and other costs are not included.",
+    profitChart:"Profit on goods, and costs",
     creditChart:"Credit given and repaid", tips:"What to do next", noTips:"Tips appear once there are entries.", items:"What sold",
     item:"Item", qty:"Quantity", unknown:"not known", table:"Show all numbers", date:"Date", noItems:"No goods sold in this period.",
     noCost:v => `Profit leaves out ${v} of sales, because the item or its buying price was not recorded.`,
     sampleOn:"This includes made-up sample entries. Reset demo data removes them.", sampleAdd:"Fill with a sample year",
     sampleOff:"New shop? See how this looks with made-up entries. ",
     units:{kg:"kg", litre:"litre", packet:"packet", piece:"piece"},
-    entry:{ credit_sale:(w, g) => `${w}, credit${g ? ", " + g : ""}`, repayment:w => `${w}, repaid`, sale:(w, g) => `Sold ${g}`, add_stock:(w, g) => `Stock in, ${g}` } },
+    entry:{ credit_sale:(w, g) => `${w}, credit${g ? ", " + g : ""}`, repayment:w => `${w}, repaid`, sale:(w, g) => g ? `Sold ${g}` : "Cash sales", add_stock:(w, g) => `Stock in, ${g}` } },
   hi: { tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"हिसाब",
     youSaid:"आपने कहा", hello:"नमस्ते! बोलिए, क्या लिखना है?", tap:"दबाकर बोलिए", listening:"सुन रही हूँ। बोलने के बाद दबाइए।",
     writing:"लिख रही हूँ…", saving:"सेव हो रहा है…", cancelling:"रद्द हो रहा है…", mic:"इस पेज को माइक की इजाज़त दीजिए, फिर दबाइए।",
     send:"भेजें", type:"या लिखिए: Ramesh ne 500 ka udhaar liya", credit:"उधार खाता", stock:"स्टॉक", saved:"लिखी हुई एंट्री",
     none:"अभी कुछ नहीं लिखा।", undone:"हटाई गई", speaking:"🔊 Sarvam Bulbul v4 की आवाज़", noVoice:"आवाज़ नहीं आई: ",
     week:"हफ़्ता", month:"महीना", year:"साल", profit:"सामान पर मुनाफ़ा", sales:"बिक्री", given:"उधार दिया", repaid:"उधार वापस आया",
-    bought:"सामान खरीदा", before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
+    bought:"सामान खरीदा", net:"खर्च के बाद मुनाफ़ा", costs:"खर्च", costsTitle:"दुकान का खर्च", costKind:"किस तरह का खर्च", costName:"किस चीज़ का? (ज़रूरी नहीं)", costNameMust:"किस चीज़ का?", amount:"रकम ₹", add:"जोड़ें", total:"कुल", noCosts:"इस समय में कोई खर्च नहीं लिखा।",
+    makes:"मैं जो बेचता हूँ वह खुद बनाता हूँ, जैसे चाय या नाश्ता। पूरी बिक्री कमाई में गिनो, और कच्चा माल खर्च में लिखूँगा।",
+    history:"बातचीत", noHistory:"आप जो कहेंगे, वह यहाँ सहेजा जाएगा।", before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
     beforePast:"उससे पहले से", read:"🔊 पढ़कर सुनाओ", salesChart:"बिक्री", cash:"नकद", onCredit:"उधार",
-    profitChart:"सामान पर मुनाफ़ा", profitNote:"बेचने का दाम घटा खरीद दाम। किराया और दूसरे खर्चे शामिल नहीं हैं।",
+    profitChart:"सामान पर मुनाफ़ा और खर्च",
     creditChart:"उधार दिया और वापस आया", tips:"अब क्या करें", noTips:"एंट्री होने पर सुझाव यहाँ दिखेंगे।", items:"क्या बिका",
     item:"सामान", qty:"मात्रा", unknown:"पता नहीं", table:"सारे आँकड़े दिखाओ", date:"तारीख", noItems:"इस समय में कोई सामान नहीं बिका।",
     noCost:v => `${v} की बिक्री मुनाफ़े में नहीं जोड़ी, क्योंकि सामान या उसका खरीद दाम नहीं लिखा गया।`,
     sampleOn:"इसमें नमूने की बनाई हुई एंट्री भी हैं। डेमो फिर से शुरू करने पर हट जाएँगी।", sampleAdd:"एक साल का नमूना भरें",
     sampleOff:"नई दुकान? नमूने की एंट्री के साथ देखिए। ",
     units:{kg:"किलो", litre:"लीटर", packet:"पैकेट", piece:"पीस"},
-    entry:{ credit_sale:(w, g) => `${w}, उधार${g ? ", " + g : ""}`, repayment:w => `${w}, वापस किया`, sale:(w, g) => `बिक्री, ${g}`, add_stock:(w, g) => `स्टॉक आया, ${g}` } },
+    entry:{ credit_sale:(w, g) => `${w}, उधार${g ? ", " + g : ""}`, repayment:w => `${w}, वापस किया`, sale:(w, g) => g ? `बिक्री, ${g}` : "नकद बिक्री", add_stock:(w, g) => `स्टॉक आया, ${g}` } },
 };
-let language = "hi-IN", languages = [], T = TEXT.hi, period = "month", offset = 0, shown;
+let language = "hi-IN", languages = [], kinds = [], T = TEXT.hi, period = "month", offset = 0, shown;
 const hindi = () => T === TEXT.hi;
 const named = x => hindi() ? x.name_hi : x.name;
 let recorder, stopTimer, pendingId, seen = {}, turn = 0;
@@ -212,24 +229,58 @@ function lines(id, rows, empty) {
 }
 
 async function refresh() {
-  const s = await (await api("/api/state")).json();
+  const [s, talk] = await Promise.all(["/api/state", "/api/conversation"].map(async path => (await api(path)).json()));
   language = s.language; languages = s.languages;
+  kinds = s.costs;
   translateScreen();
+  showHistory(talk);
   const nameOf = (rows, name) => named(rows.find(x => x.name === name) || { name, name_hi: name });
   const amount = (n, unit) => `${n} ${T.units[unit]}`;
   lines("customers", s.customers.map(c => ["c" + c.id, named(c), inr(c.balance)]), "");
   lines("products", s.products.map(p => ["p" + p.id, named(p), amount(p.stock, p.unit)]), "");
   lines("recent", s.recent.map(t => {
     const goods = t.product && `${nameOf(s.products, t.product)} ${amount(t.quantity, t.unit)}`;
-    const label = T.entry[t.type](t.customer && nameOf(s.customers, t.customer), goods);
+    const label = t.type === "expense" ? (hindi() ? t.cost_hi : t.cost) : T.entry[t.type](t.customer && nameOf(s.customers, t.customer), goods);
     return ["t" + t.id, `#${t.number} ${label}`, t.status === "undone" ? T.undone : t.amount ? inr(t.amount) : ""];
   }), T.none);
+}
+
+function showHistory({ messages, pending_id }) {
+  const last = messages.at(-1);
+  if (!turn && last?.speaker === "bolsetu") {  // The page was just opened: carry on where it stopped.
+    $("heard").textContent = messages.at(-2)?.text ?? "";
+    $("say").textContent = last.text;
+    $("sayEn").textContent = last.text === last.text_en ? "" : last.text_en;
+    $("reply").className = "row " + last.status;
+    pendingId = pending_id;
+    $("choice").hidden = !pending_id;
+  }
+  const when = new Intl.DateTimeFormat(hindi() ? "hi-IN" : "en-IN", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit" });
+  $("history").replaceChildren(...(messages.length ? messages.map(m => {
+    const box = el("div", m.text, m.speaker);
+    box.append(el("time", when.format(new Date(m.at))));
+    return box;
+  }) : [el("p", T.noHistory)]));
+  $("history").scrollTop = $("history").scrollHeight;
+}
+
+function costForm() {
+  const kind = $("costKind").value;
+  $("costKind").replaceChildren(...kinds.map(k => new Option(named(k), k.code)));
+  if (kind) $("costKind").value = kind;
+  $("costName").required = $("costKind").value === "other";
+  $("costName").placeholder = $("costName").required ? T.costNameMust : T.costName;
+  $("costAmount").placeholder = T.amount;
+  $("costName").setAttribute("aria-label", T.costNameMust);
+  $("costAmount").setAttribute("aria-label", T.amount);
 }
 
 function translateScreen() {
   T = language === "hi-IN" ? TEXT.hi : TEXT.en;
   document.documentElement.lang = hindi() ? "hi" : "en";
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = T[el.dataset.t]; });
+  document.querySelectorAll("[data-label]").forEach(el => el.setAttribute("aria-label", T[el.dataset.label]));
+  costForm();
   $("text").placeholder = T.type;
   const mine = languages.find(l => l.code === language);
   $("yes").textContent = mine.yes; $("no").textContent = mine.no;
@@ -329,14 +380,15 @@ async function drawBoard() {
   const figure = (label, key, cls) => {
     const box = el("div", "", cls), now = r.totals[key], before = r.previous[key];
     box.append(el("span", label), el("b", money(now)));
-    if (before > 0) {
+    if (before > 0 && now >= 0) {
       const change = Math.round((now - before) / before * 100);
       const against = offset ? T.beforePast : T.before[period];
       box.append(el("span", `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${Math.abs(change)}% ${against}`, "delta"));
     }
     return box;
   };
-  $("figures").replaceChildren(figure(T.profit, "profit"), figure(T.sales, "sales", "tile"),
+  $("figures").replaceChildren(figure(T.net, "net_profit"), figure(T.sales, "sales", "tile"),
+    figure(T.profit, "profit", "tile"), figure(T.costs, "expenses", "tile"),
     figure(T.given, "credit_sales", "tile"), figure(T.repaid, "repayments", "tile"), figure(T.bought, "purchases", "tile"));
   $("summary").textContent = hindi() ? r.say : r.say_en;
   $("noCost").hidden = !r.totals.sales_without_cost;
@@ -349,14 +401,17 @@ async function drawBoard() {
   }
 
   chart("salesChart", r.buckets, [["cash_sales", "#257de0", T.cash], ["credit_sales", "#f47230", T.onCredit]], true);
-  chart("profitChart", r.buckets, [["profit", "#257de0", T.profit]], true);
+  chart("profitChart", r.buckets, [["profit", "#257de0", T.profit], ["expenses", "#ee7fac", T.costs]], false);
   chart("creditChart", r.buckets, [["credit_sales", "#f47230", T.given], ["repayments", "#00b894", T.repaid]], false);
 
+  $("makes").checked = r.makes_goods;
+  $("costs").replaceChildren(r.costs.length ? table([T.costs, T.amount], [...r.costs.map(c => [named(c), money(c.amount)]),
+    [T.total, money(r.totals.expenses)]]) : el("p", T.noCosts));
   $("tips").replaceChildren(...(r.tips.length ? r.tips.map(t => el("li", hindi() ? t.say : t.say_en)) : [el("li", T.noTips)]));
   $("items").replaceChildren(r.products.length ? table([T.item, T.qty, T.sales, T.profit], r.products.map(p =>
     [named(p), `${p.quantity} ${T.units[p.unit]}`, money(p.sales), p.cost_known ? money(p.profit) : T.unknown])) : el("p", T.noItems));
-  $("numbers").replaceChildren(table([T.date, T.cash, T.onCredit, T.repaid, T.bought, T.profit], r.buckets.map(b =>
-    [label(b, true), ...["cash_sales", "credit_sales", "repayments", "purchases", "profit"].map(k => money(b[k]))])));
+  $("numbers").replaceChildren(table([T.date, T.cash, T.onCredit, T.repaid, T.bought, T.profit, T.costs, T.net], r.buckets.map(b =>
+    [label(b, true), ...["cash_sales", "credit_sales", "repayments", "purchases", "profit", "expenses", "net_profit"].map(k => money(b[k]))])));
 }
 
 const label = (b, full) => day(b.start, period === "year" ? { month: full ? "long" : "short" }
@@ -449,6 +504,22 @@ $("read").onclick = async () => {
   } catch (e) { $("readStatus").textContent = T.noVoice + e.message; }
   $("read").disabled = false;
 };
+$("costKind").onchange = costForm;
+$("costForm").onsubmit = async e => {
+  e.preventDefault();
+  const button = $("costForm").querySelector("button"), name = $("costName").value.trim();
+  button.disabled = true;  // One press, one entry.
+  try {
+    await api("/api/costs", { category: $("costKind").value, name: name || null,
+      amount: Number($("costAmount").value), day: $("costDay").value || null });
+    $("costName").value = $("costAmount").value = "";
+    $("costStatus").textContent = "";
+    await refresh();
+    await drawBoard();
+  } catch (e) { $("costStatus").textContent = e.message; }
+  button.disabled = false;
+};
+$("makes").onchange = async e => { await api("/api/shop", { makes_goods: e.target.checked }); board(); };
 $("language").onchange = async e => {
   hush();
   await api("/api/language", { language: e.target.value });

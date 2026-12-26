@@ -3,10 +3,11 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 
-from .ledger import customers, has_sample, inr, num, products
-from .models import IST, Product, Transaction, TransactionItem
+from .ledger import customers, cost_label, has_sample, inr, num, products
+from .models import IST, Business, Product, Transaction, TransactionItem
 
-MEASURES = ("cash_sales", "credit_sales", "repayments", "purchases", "profit", "sales_without_cost")
+MEASURES = ("cash_sales", "credit_sales", "repayments", "purchases", "expenses", "profit",
+            "sales_without_cost")
 NAMES = {"today": ("आज", "Today"), "week": ("इस हफ़्ते", "This week"),
          "month": ("इस महीने", "This month"), "year": ("इस साल", "This year")}
 
@@ -44,15 +45,19 @@ def _rows(db, shop_id, start, end):
                Transaction.created_at < end)).all()
 
 
-def _add(total, t, item):
+def _add(total, t, item, makes_goods):
     if t.type in ("sale", "credit_sale"):
         total["cash_sales" if t.type == "sale" else "credit_sales"] += t.amount
         if item and item.unit_cost is not None:
             total["profit"] += t.amount - item.quantity * item.unit_cost
+        elif makes_goods:  # What it cost to make is already in the shop's costs.
+            total["profit"] += t.amount
         else:  # Without the item or its buying price, profit cannot be known. Say so, never guess.
             total["sales_without_cost"] += t.amount
     elif t.type == "repayment":
         total["repayments"] += t.amount
+    elif t.type == "expense":
+        total["expenses"] += t.amount
     else:
         total["purchases"] += t.amount or 0
 
@@ -60,6 +65,7 @@ def _add(total, t, item):
 def _finish(total):
     total["profit"] = round(total["profit"])
     total["sales"] = total["cash_sales"] + total["credit_sales"]
+    total["net_profit"] = total["profit"] - total["expenses"]
     return total
 
 
@@ -76,23 +82,28 @@ def report(db, shop_id, period, offset=0, now=None):
     else:
         starts = [start + timedelta(days=n) for n in range((end - start).days)]
     buckets = {day: _empty() for day in starts}
-    total, by_product, entries = _empty(), {}, 0
+    total, by_product, costs, entries = _empty(), {}, {}, 0
+    makes_goods = db.get(Business, shop_id).makes_goods
 
     for t, item, product in _rows(db, shop_id, _utc(start), _utc(end)):
         day = t.created_at.replace(tzinfo=timezone.utc).astimezone(IST).date()
-        _add(total, t, item)
-        _add(buckets[day.replace(day=1) if period == "year" else day], t, item)
+        _add(total, t, item, makes_goods)
+        _add(buckets[day.replace(day=1) if period == "year" else day], t, item, makes_goods)
         entries += 1
+        if t.type == "expense":
+            hi, en = cost_label(t)
+            cost = costs.setdefault(en.casefold(), {"name": en, "name_hi": hi, "amount": 0})
+            cost["amount"] += t.amount
         if product and t.type != "add_stock":
             p = by_product.setdefault(product.id, {
                 "name": product.name, "name_hi": product.name_hi, "unit": product.unit,
                 "quantity": 0, "sales": 0, "profit": 0, "cost_known": True})
             p["quantity"] = round(p["quantity"] + item.quantity, 3)
             p["sales"] += t.amount
-            if item.unit_cost is None:
+            if item.unit_cost is None and not makes_goods:
                 p["cost_known"] = False
             else:
-                p["profit"] += t.amount - item.quantity * item.unit_cost
+                p["profit"] += t.amount - item.quantity * (item.unit_cost or 0)
 
     # A period still running is compared with the same part of the one before it.
     before_start, before_end = span(period, offset - 1, now.date())
@@ -102,7 +113,7 @@ def report(db, shop_id, period, offset=0, now=None):
         compare_until = min(compare_until, _utc(before_start) + elapsed)
     before = _empty()
     for t, item, _ in _rows(db, shop_id, _utc(before_start), compare_until):
-        _add(before, t, item)
+        _add(before, t, item, makes_goods)
 
     _finish(total)
     for p in by_product.values():
@@ -114,6 +125,7 @@ def report(db, shop_id, period, offset=0, now=None):
         "totals": total, "previous": _finish(before),
         "buckets": [{"start": day.isoformat(), **_finish(b)} for day, b in buckets.items()],
         "products": sorted(by_product.values(), key=lambda p: -p["sales"]),
+        "costs": sorted(costs.values(), key=lambda c: -c["amount"]), "makes_goods": makes_goods,
         "customers": sorted((c for c in customers(db, shop_id) if c["balance"]),
                             key=lambda c: -c["balance"]),
         "tips": _tips(db, shop_id, by_product.values(), total, now),
@@ -121,7 +133,7 @@ def report(db, shop_id, period, offset=0, now=None):
 
 
 def _tips(db, shop_id, sold, total, now):
-    """Up to four things worth acting on. Each is a plain calculation, not a model's opinion."""
+    """A few things worth acting on. Each is a plain calculation, not a model's opinion."""
     tips = []
     end = now.astimezone(timezone.utc).replace(tzinfo=None)
     recent = {}
@@ -143,6 +155,10 @@ def _tips(db, shop_id, sold, total, now):
         tips.append({
             "say": f"सबसे ज़्यादा मुनाफ़ा {best['name_hi']} से हुआ: {inr(best['profit'])}।",
             "say_en": f"{best['name']} earned the most profit: {inr(best['profit'])}."})
+    if total["sales"] and not total["expenses"]:
+        tips.append({
+            "say": "किराया, तनख़्वाह और बिजली का खर्च भी लिखिए, तभी असली मुनाफ़ा पता चलेगा।",
+            "say_en": "Add rent, staff pay and electricity too, to see what you really keep."})
     owing = customers(db, shop_id)
     owed = sum(c["balance"] for c in owing)
     if owed:
@@ -164,13 +180,19 @@ def _sentence(period, offset, start, t):
         stamp = str(start.year) if period == "year" else start.strftime(
             "%m/%Y" if period == "month" else "%d/%m/%Y")
         hi, en = f"{stamp} में", f"In {stamp}" if period != "week" else f"In the week of {stamp}"
-    if not t["sales"] and not t["repayments"] and not t["purchases"]:
+    if not any(t[k] for k in ("sales", "repayments", "purchases", "expenses")):
         return f"{hi} कोई एंट्री नहीं है।", f"{en}: no entries."
     word_hi, word_en = ("घाटा", "loss") if t["profit"] < 0 else ("मुनाफ़ा", "profit")
-    say = (f"{hi} बिक्री {inr(t['sales'])} और सामान पर {word_hi} {inr(abs(t['profit']))} है। "
-           f"उधार दिया {inr(t['credit_sales'])}, वापस आया {inr(t['repayments'])}।")
-    say_en = (f"{en}: sales {inr(t['sales'])}, {word_en} on goods {inr(abs(t['profit']))}. "
-              f"Credit given {inr(t['credit_sales'])}, repaid {inr(t['repayments'])}.")
+    say = f"{hi} बिक्री {inr(t['sales'])} और सामान पर {word_hi} {inr(abs(t['profit']))} है। "
+    say_en = f"{en}: sales {inr(t['sales'])}, {word_en} on goods {inr(abs(t['profit']))}. "
+    if t["expenses"]:
+        net = inr(abs(t["net_profit"]))
+        say += (f"खर्च {inr(t['expenses'])} घटाकर " +
+                (f"{net} का घाटा है। " if t["net_profit"] < 0 else f"{net} बचे। "))
+        say_en += (f"After costs of {inr(t['expenses'])}, " +
+                   (f"a loss of {net}. " if t["net_profit"] < 0 else f"you keep {net}. "))
+    say += (f"उधार दिया {inr(t['credit_sales'])}, वापस आया {inr(t['repayments'])}।")
+    say_en += (f"Credit given {inr(t['credit_sales'])}, repaid {inr(t['repayments'])}.")
     if t["sales_without_cost"]:
         say += f" {inr(t['sales_without_cost'])} की बिक्री का खरीद दाम पता नहीं, वह मुनाफ़े में नहीं जोड़ी।"
         say_en += (f" Profit leaves out {inr(t['sales_without_cost'])} of sales "

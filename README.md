@@ -60,7 +60,7 @@ flowchart LR
 ```
 
 The middle of this picture is a LangGraph graph, in `bolsetu/graph.py`. The model never touches the
-database. It can only return one of eleven intents with ids and numbers, and anything else is
+database. It can only return one of twelve intents with ids and numbers, and anything else is
 rejected. The rest is ordinary code:
 
 | File | What it does |
@@ -81,7 +81,12 @@ the same days before. It also says what to do next, such as what to order and wh
 
 Profit is the selling price minus the average buying price at the time of sale. BolSetu asks for the
 buying price once, when a new item arrives. Sales with no known buying price are left out of profit,
-and the screen says how much was left out. Rent and other costs are not included.
+and the screen says how much was left out.
+
+Shop costs are taken off that to give profit after costs: rent, stall charges, staff, electricity,
+water, raw materials, transport, and anything else the shopkeeper names. They can be spoken or typed,
+and count on the day they are paid. A stall that makes what it sells can tick a box, so that raw
+materials count as costs and the full sale counts as earnings.
 
 A new shop has nothing to show, so a button fills it with a made-up year. It is labelled as sample data.
 
@@ -99,6 +104,7 @@ What keeps the khata right:
 - A mistake is undone with a new record. The audit log keeps the words, and the values before and after.
 - A name that sounds like an existing customer is asked about before a new customer is added.
 - Every browser gets its own demo shop.
+- The conversation is saved. After a restart it carries on, even in the middle of a question.
 
 ## Try saying
 
@@ -108,6 +114,7 @@ What keeps the khata right:
 - Farida ne 250 ka udhaar liya (a new customer)
 - 5 kilo gud stock mein daalo (a new item, so it asks what you paid)
 - Kya khatam ho raha hai?
+- Dukaan ka kiraya 5000 diya
 - Is mahine kitna munafa hua?
 - Pichli entry hatao
 
@@ -116,17 +123,21 @@ What keeps the khata right:
     .venv\Scripts\pip install -r requirements-dev.txt
     .venv\Scripts\python -m pytest
 
-The tests never contact Sarvam. `python evaluate.py` scores 46 phrases against the real model,
+The tests never contact Sarvam. `python evaluate.py` scores 53 phrases against the real model,
 and `python evaluate.py --voices` says one sentence in every language. Both show the cost and ask first.
 
-## PostgreSQL
+## Your own database
 
-There is no database to set up. The app creates `shop.db`, a local SQLite file, by itself, unless `DATABASE_URL` points to PostgreSQL:
+Shop records are never kept in this folder or in git. With no setup, they go to a file in your home
+folder, `BolSetu/shop.db`. To use your own PostgreSQL database instead:
 
-    pip install -r requirements-postgres.txt
-    DATABASE_URL=postgresql://user:password@host/name
+1. Install PostgreSQL from https://www.postgresql.org/download/windows/ and keep the password you choose.
+2. Run `.venv\Scripts\python setup_database.py` and type that password when it asks.
 
-`docker compose up --build` starts the app with its own PostgreSQL.
+This creates a database called `bolsetu`, its tables and its own user, and writes the connection to
+`.env`, which git ignores. Open pgAdmin, which comes with PostgreSQL, to look at the tables.
+
+`docker compose up --build` starts the app with a PostgreSQL of its own.
 
 ## Current limits
 

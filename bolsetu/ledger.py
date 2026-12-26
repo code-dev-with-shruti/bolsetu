@@ -5,15 +5,27 @@ checked ids and numbers, and post() runs it after the shopkeeper says yes.
 """
 import difflib
 import random
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import case, delete, func, select
 
 from .models import (IST, AuditLog, Business, ConversationSession, Customer, InventoryMovement,
-                     PendingAction, Product, Transaction, TransactionItem, User)
+                     Message, PendingAction, Product, Transaction, TransactionItem, User)
 
 UNIT_HI = {"kg": "किलो", "litre": "लीटर", "packet": "पैकेट", "piece": "पीस"}
 MAX_AMOUNT = 1_000_000
+
+# What it costs to run the shop. "other" and "supplies" can carry a name the shopkeeper chooses.
+COSTS = {
+    "rent": ("दुकान का किराया", "Shop rent"),
+    "stall": ("ठेले का खर्च", "Stall (thela) charges"),
+    "staff": ("कर्मचारियों की तनख़्वाह", "Staff pay"),
+    "electricity": ("बिजली", "Electricity"),
+    "water": ("पानी", "Water"),
+    "supplies": ("कच्चा माल और ज़रूरी सामान", "Raw materials and supplies"),
+    "transport": ("आना-जाना और ढुलाई", "Transport"),
+    "other": ("दूसरा खर्च", "Other"),
+}
 MAX_QUANTITY = 100_000
 
 # name, Hindi name, unit, selling price, buying price, reorder level, opening stock
@@ -69,7 +81,8 @@ def reset(db, shop_id, user_id):
     lock(db, shop_id)
     ids = select(Transaction.id).where(Transaction.business_id == shop_id)
     sessions = select(ConversationSession.id).where(ConversationSession.business_id == shop_id)
-    db.execute(delete(PendingAction).where(PendingAction.session_id.in_(sessions)))
+    for table in (PendingAction, Message):
+        db.execute(delete(table).where(table.session_id.in_(sessions)))
     db.execute(delete(TransactionItem).where(TransactionItem.transaction_id.in_(ids)))
     for table in (AuditLog, InventoryMovement, Transaction, Customer, Product):
         db.execute(delete(table).where(table.business_id == shop_id))
@@ -168,8 +181,18 @@ def transactions(db, shop_id, limit=50, customer_id=None, type_=None, transactio
         query = query.where(Transaction.status == "posted")
     return [{"id": t.id, "number": t.number, "type": t.type, "status": t.status, "amount": t.amount,
              "customer": customer_name, "product": product_name, "unit": unit, "quantity": quantity,
+             "cost_category": t.cost_category, "cost": t.cost_category and cost_label(t)[1],
+             "cost_hi": t.cost_category and cost_label(t)[0],
              "created_at": local(t.created_at)}
             for t, customer_name, product_name, unit, quantity in db.execute(query)]
+
+
+def cost_label(t):
+    """Hindi and English words for a cost, such as Shop rent, or Other: Repair."""
+    hi, en = COSTS[t.cost_category]
+    if not t.cost_name:
+        return hi, en
+    return f"{hi}: {t.cost_name_hi or t.cost_name}", f"{en}: {t.cost_name}"
 
 
 def daily_report(db, shop_id, day=None):
@@ -260,7 +283,12 @@ def post(db, shop_id, user_id, action, heard):
 
     before = _snapshot(db, shop_id, customer_id, product_id)
     t = _insert(db, shop_id, user_id, action["type"], customer_id, action.get("amount"),
-                product_id, action.get("quantity"))
+                product_id, action.get("quantity"),
+                **{k: action[k] for k in ("cost_category", "cost_name", "cost_name_hi") if k in action})
+    if action.get("day"):  # Noon, so the date is the same in any nearby time zone.
+        noon = datetime.combine(date.fromisoformat(action["day"]), time(12), IST)
+        t.created_at = noon.astimezone(timezone.utc).replace(tzinfo=None)
+        db.flush()
     _log(db, t, user_id, action["type"], heard, before,
          _snapshot(db, shop_id, customer_id, product_id))
     return t
@@ -277,7 +305,7 @@ def _create(db, shop_id, table, existing, fields):
 
 
 def _insert(db, shop_id, user_id, type_, customer_id, amount, product_id, quantity,
-            source="entry"):
+            source="entry", **cost):
     number = None
     if source == "entry":
         number = 1 + (db.scalar(select(func.max(Transaction.number))
@@ -286,7 +314,7 @@ def _insert(db, shop_id, user_id, type_, customer_id, amount, product_id, quanti
     if product_id and type_ != "add_stock":
         unit_cost = _buying_prices(db, shop_id).get(product_id)
     t = Transaction(business_id=shop_id, number=number, source=source, type=type_,
-                    customer_id=customer_id, amount=amount, created_by=user_id)
+                    customer_id=customer_id, amount=amount, created_by=user_id, **cost)
     db.add(t)
     db.flush()
     if product_id:
@@ -328,7 +356,8 @@ def _snapshot(db, shop_id, customer_id, product_id):
 
 def _log(db, t, user_id, action, heard, before, after):
     db.add(AuditLog(business_id=t.business_id, actor_id=user_id, action=action,
-                    transaction_id=t.id, heard=heard, before=before, after=after))
+                    transaction_id=t.id, heard=heard, before=before,
+                    after={**after, "amount": t.amount, "status": t.status}))
 
 
 def add_sample_year(db, shop_id, user_id):
@@ -349,12 +378,18 @@ def add_sample_year(db, shop_id, user_id):
     first = today - timedelta(days=364)
     rows = []  # (Transaction, product or None, quantity)
 
-    def add(day, type_, amount, product=None, quantity=None, person=None, hour=None):
+    def add(day, type_, amount, product=None, quantity=None, person=None, hour=None, cost=None):
         moment = datetime.combine(day, time(hour or rng.randint(9, 20), rng.randint(0, 59)), IST)
         rows.append((Transaction(
             business_id=shop_id, source="sample", type=type_, amount=amount, created_by=user_id,
-            customer_id=person and person["id"],
+            customer_id=person and person["id"], cost_category=cost,
             created_at=moment.astimezone(timezone.utc).replace(tzinfo=None)), product, quantity))
+
+    for day in (first + timedelta(days=n) for n in range(364)):
+        for due, cost, amount in ((1, "rent", 4000), (5, "staff", 3000), (10, "supplies", 300),
+                                  (12, "electricity", rng.randint(500, 900)), (12, "water", 150)):
+            if day.day == due:
+                add(day, "expense", amount, cost=cost, hour=11)
 
     for week in range(0, 364, 7):
         sold = {}

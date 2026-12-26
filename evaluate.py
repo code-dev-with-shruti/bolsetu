@@ -2,7 +2,7 @@
 
     python evaluate.py             shows the estimated cost and asks before spending credits
     python evaluate.py --practice  free, scores the keyword matcher used in practice mode
-    python evaluate.py --voices    says one sentence in all 11 languages, saved in voices/
+    python evaluate.py --voices    says one sentence in all 11 languages, saved in your BolSetu folder
 
 This tests understanding of written phrases. It does not test speech recognition.
 """
@@ -38,7 +38,7 @@ def ask_first(what, credits):
 
 
 def voices():
-    folder = config.ROOT / "voices"
+    folder = config.DATA / "voices"
     folder.mkdir(exist_ok=True)
     hindi = {"say": "रमेश के खाते में ₹500 का उधार लिख दूँ?", "say_en": VOICE_SENTENCE}
     for code in LANGUAGES:

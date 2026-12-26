@@ -44,5 +44,12 @@
   {"say": "chawal aaya hai", "want": {"intent": "add_stock", "product": "Rice", "quantity": null}},
   {"say": "Ramesh ne udhaar liya", "want": {"intent": "credit_sale", "customer": "Ramesh", "amount": null}},
   {"say": "kal mausam kaisa rahega", "want": {"intent": "unsupported"}},
-  {"say": "GST return file kar do", "want": {"intent": "unsupported"}}
+  {"say": "GST return file kar do", "want": {"intent": "unsupported"}},
+  {"say": "is mahine ka kiraya 5000 diya", "want": {"intent": "expense", "cost_category": "rent", "amount": 5000}},
+  {"say": "बिजली का बिल 900 रुपये भरा", "want": {"intent": "expense", "cost_category": "electricity", "amount": 900}},
+  {"say": "thele ka 50 rupaye diya", "want": {"intent": "expense", "cost_category": "stall", "amount": 50}},
+  {"say": "Raju ko 3000 tankhwah di", "want": {"intent": "expense", "cost_category": "staff", "amount": 3000}},
+  {"say": "chai banane ke liye doodh 200 ka liya", "want": {"intent": "expense", "cost_category": "supplies", "amount": 200}},
+  {"say": "pankha theek karwaya 350 lage", "want": {"intent": "expense", "cost_category": "other", "amount": 350}},
+  {"say": "aaj 2000 ki bikri likho", "want": {"intent": "sale", "product": null, "amount": 2000}}
 ]

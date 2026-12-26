@@ -2,20 +2,20 @@
 import hashlib
 import logging
 import secrets
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Annotated, Literal, Optional
 
 import httpx
 from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 
 from . import ai, assistant, config, db, graph, ledger, reports
 from .db import session
 from .languages import LANGUAGES
-from .models import ConversationSession, User
+from .models import IST, Business, ConversationSession, Message, PendingAction, User, now
 
 log = logging.getLogger("uvicorn.error")
 COOKIE = "bolsetu_session"
@@ -36,6 +36,18 @@ class Speech(Text):
 
 class Language(BaseModel):
     language: Literal[*LANGUAGES]
+
+
+class Cost(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    category: Literal[*ledger.COSTS]
+    name: Optional[str] = Field(default=None, max_length=40)
+    amount: int = Field(gt=0, le=ledger.MAX_AMOUNT)
+    day: Optional[date] = None
+
+
+class ShopSettings(BaseModel):
+    makes_goods: bool
 
 
 class ActionId(BaseModel):
@@ -89,14 +101,16 @@ Shop = Annotated[ConversationSession, Depends(current_shop)]
 @app.post("/api/session")
 def start_session(response: Response, bolsetu_session: Annotated[Optional[str], Cookie()] = None):
     """Give a new browser its own demo shop, so visitors never see each other's records."""
-    if not find_session(bolsetu_session):
+    token = bolsetu_session
+    if not find_session(token):
         token = secrets.token_urlsafe(32)
         with session() as s:
             shop, user = ledger.create_demo_shop(s)
             s.add(ConversationSession(token_hash=hashlib.sha256(token.encode()).hexdigest(),
                                       user_id=user.id, business_id=shop.id))
-        response.set_cookie(COOKIE, token, max_age=30 * 24 * 3600, httponly=True, samesite="lax",
-                            secure=config.SECURE_COOKIE)
+    # Renewed on every visit, so a shop in regular use never loses its records.
+    response.set_cookie(COOKIE, token, max_age=365 * 24 * 3600, httponly=True, samesite="lax",
+                        secure=config.SECURE_COOKIE)
     return {"ok": True, "mode": config.MODE}
 
 
@@ -109,6 +123,40 @@ def language_of(shop):
 
 def localised(shop, reply):
     return ai.in_language(reply, language_of(shop))
+
+
+def remember(shop, said, reply=None):
+    """Save one exchange, so the conversation is still there after a restart."""
+    with session() as s:
+        s.add(Message(session_id=shop.id, speaker="shopkeeper", text=said))
+        s.flush()
+        if reply:
+            s.add(Message(session_id=shop.id, speaker="bolsetu", text=reply["say"],
+                          text_en=reply["say_en"], status=reply["status"]))
+    return reply
+
+
+def converse(shop, text):
+    try:
+        reply = graph.handle(shop, text, language_of(shop))
+    except (ApiError, httpx.HTTPError, ai.Unavailable):
+        remember(shop, text)
+        raise
+    return {**remember(shop, text, reply), "heard": text}
+
+
+@app.get("/api/conversation")
+def conversation(shop: Shop, limit: int = Query(default=50, ge=1, le=200)):
+    """What was said, oldest first, and the entry still waiting for a yes, if any."""
+    with session() as s:
+        rows = s.scalars(select(Message).where(Message.session_id == shop.id)
+                         .order_by(Message.id.desc()).limit(limit)).all()
+        pending = s.scalar(select(PendingAction.id).where(
+            PendingAction.session_id == shop.id, PendingAction.status == "pending",
+            PendingAction.created_at > now() - assistant.EXPIRES))
+    return {"pending_id": pending, "messages": [
+        {"speaker": m.speaker, "text": m.text, "text_en": m.text_en, "status": m.status,
+         "at": ledger.local(m.created_at)} for m in reversed(rows)]}
 
 
 @app.post("/api/language")
@@ -140,7 +188,7 @@ def voice(shop: Shop, audio: UploadFile = File(),
         return localised(shop, assistant.reply(
             "answer", "आवाज़ नहीं आई, फिर से बोलिए।", "I could not hear you. Please try again.", heard=""))
     try:
-        return {**graph.handle(shop, text, language_of(shop)), "heard": text}
+        return converse(shop, text)
     except (ApiError, httpx.HTTPError, ai.Unavailable) as exc:
         # The words were heard, so hand them back instead of making the shopkeeper repeat them.
         status, detail = sarvam_message(exc)
@@ -149,17 +197,19 @@ def voice(shop: Shop, audio: UploadFile = File(),
 
 @app.post("/api/assistant/message")
 def message(shop: Shop, body: Text):
-    return {**graph.handle(shop, body.text, language_of(shop)), "heard": body.text}
+    return converse(shop, body.text)
 
 
 @app.post("/api/actions/confirm")
 def confirm(shop: Shop, body: ActionId):
-    return localised(shop, assistant.confirm(shop, body.id))
+    reply = localised(shop, assistant.confirm(shop, body.id))
+    return remember(shop, LANGUAGES[language_of(shop)][2], reply)
 
 
 @app.post("/api/actions/cancel")
 def cancel(shop: Shop, body: ActionId):
-    return localised(shop, assistant.cancel(shop, body.id))
+    reply = localised(shop, assistant.cancel(shop, body.id))
+    return remember(shop, LANGUAGES[language_of(shop)][3], reply)
 
 
 @app.post("/api/speak")
@@ -176,6 +226,8 @@ def state(shop: Shop):
         id_ = shop.business_id
         return {"customers": ledger.customers(s, id_), "products": ledger.products(s, id_),
                 "recent": ledger.transactions(s, id_, limit=6), "today": ledger.daily_report(s, id_),
+                "costs": [{"code": code, "name": en, "name_hi": hi}
+                          for code, (hi, en) in ledger.COSTS.items()],
                 "language": s.get(User, shop.user_id).preferred_language,
                 "languages": [{"code": code, "name": name, "yes": yes, "no": no}
                               for code, (name, _, yes, no) in LANGUAGES.items()]}
@@ -195,7 +247,7 @@ def customers(shop: Shop):
 
 @app.get("/api/transactions")
 def transactions(shop: Shop, customer_id: Optional[int] = None,
-                 type: Optional[Literal["add_stock", "sale", "credit_sale", "repayment"]] = None,
+                 type: Optional[Literal["add_stock", "sale", "credit_sale", "repayment", "expense"]] = None,
                  limit: int = Query(default=50, ge=1, le=200)):
     with session() as s:
         return ledger.transactions(s, shop.business_id, limit, customer_id, type)
@@ -205,6 +257,30 @@ def transactions(shop: Shop, customer_id: Optional[int] = None,
 def undo(shop: Shop, transaction_id: int):
     """Asks for a yes, like any other change. Nothing is undone until it is confirmed."""
     return localised(shop, assistant.undo(shop, transaction_id))
+
+
+@app.post("/api/costs")
+def add_cost(shop: Shop, body: Cost):
+    """A cost typed on the dashboard. Pressing Add is the yes, so it is saved at once."""
+    today = datetime.now(IST).date()
+    if body.day and not today - timedelta(days=366) <= body.day <= today:
+        raise HTTPException(422, "Choose a date in the last year, not in the future.")
+    if body.category == "other" and not body.name:
+        raise HTTPException(422, "Write what the cost was for.")
+    action = {"type": "expense", "amount": body.amount, "cost_category": body.category,
+              "cost_name": body.name or None, "cost_name_hi": body.name or None}
+    if body.day and body.day != today:
+        action["day"] = body.day.isoformat()
+    with session() as s:
+        t = ledger.post(s, shop.business_id, shop.user_id, action, "Typed on the dashboard")
+        return ledger.transactions(s, shop.business_id, transaction_id=t.id)[0]
+
+
+@app.post("/api/shop")
+def shop_settings(shop: Shop, body: ShopSettings):
+    with session() as s:
+        s.get(Business, shop.business_id).makes_goods = body.makes_goods
+    return {"ok": True}
 
 
 @app.get("/api/reports/daily")

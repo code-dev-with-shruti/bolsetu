@@ -1,7 +1,7 @@
 """Database tables. Every shop record carries a business_id."""
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import (JSON, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text,
+from sqlalchemy import (JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text,
                         TypeDecorator, UniqueConstraint)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -42,6 +42,8 @@ class Business(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     name: Mapped[str] = mapped_column(String(80))
+    # A tea stall makes what it sells. Its raw materials are costs, so its goods have no buying price.
+    makes_goods: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Product(Base):
@@ -71,7 +73,7 @@ class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
         UniqueConstraint("business_id", "number"),
-        CheckConstraint("type IN ('add_stock', 'sale', 'credit_sale', 'repayment')"),
+        CheckConstraint("type IN ('add_stock', 'sale', 'credit_sale', 'repayment', 'expense')"),
         CheckConstraint("status IN ('posted', 'undone')"),
         CheckConstraint("source IN ('entry', 'opening', 'sample')"),
         CheckConstraint("amount > 0"),
@@ -83,6 +85,9 @@ class Transaction(Base):
     type: Mapped[str] = mapped_column(String(20))
     customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"))
     amount: Mapped[int | None]  # Whole rupees. For add_stock, the total paid, if known.
+    cost_category: Mapped[str | None] = mapped_column(String(20))  # Only for expense.
+    cost_name: Mapped[str | None] = mapped_column(String(40))
+    cost_name_hi: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(10), default="posted")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
@@ -118,6 +123,18 @@ class ConversationSession(Base):
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"))
     open_question: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class Message(Base):
+    """What was said, by whom. Words only: recordings are never stored."""
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("conversation_sessions.id"), index=True)
+    speaker: Mapped[str] = mapped_column(String(10))  # shopkeeper or bolsetu
+    text: Mapped[str] = mapped_column(Text)
+    text_en: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str | None] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
 class PendingAction(Base):

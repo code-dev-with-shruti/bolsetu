@@ -9,7 +9,7 @@ from . import ledger, reports
 from .db import session
 from .languages import FILLER, NO, YES
 from .ledger import UNIT_HI, RecordError, inr, num
-from .models import ConversationSession, PendingAction, now
+from .models import Business, ConversationSession, PendingAction, now
 
 # An old question or an entry nobody answered must not be picked up by a later "yes".
 EXPIRES = timedelta(minutes=5)
@@ -112,6 +112,8 @@ def respond(turn, req):
                      f"All customers together owe {inr(total)}.")
     if req.intent in ("credit_sale", "repayment", "unclear_payment"):
         return about_customer(turn, req, customers, c, p)
+    if req.intent == "expense":
+        return about_cost(turn, req)
     return about_product(turn, req, products, p)
 
 
@@ -167,6 +169,23 @@ def about_customer(turn, req, customers, c, p):
     return turn.propose(action, hi, en)
 
 
+def about_cost(turn, req):
+    if not req.cost_category:
+        return turn.ask("किस चीज़ का खर्च है?", "What was the cost for?")
+    if req.cost_category == "other" and not (req.cost_name or req.cost_name_hi):
+        return turn.ask("किस चीज़ पर खर्च हुआ?", "What did you spend it on?")
+    if not req.amount:
+        return turn.ask("कितने रुपये?", "How many rupees?")
+    action = {"type": "expense", "amount": req.amount, "cost_category": req.cost_category}
+    hi, en = ledger.COSTS[req.cost_category]
+    if req.cost_name or req.cost_name_hi:
+        name = names(req.cost_name, req.cost_name_hi)
+        action.update(cost_name=name["name"], cost_name_hi=name["name_hi"])
+        hi, en = f"{hi}, {name['name_hi']}", f"{en}, {name['name']}"
+    return turn.propose(action, f"{hi}, {inr(req.amount)} का खर्च लिख दूँ?",
+                        f"Record a cost of {inr(req.amount)} for {en}?")
+
+
 def about_product(turn, req, products, p):
     new = None
     if not p and req.intent == "add_stock" and (req.new_item or req.new_item_hi):
@@ -180,6 +199,13 @@ def about_product(turn, req, products, p):
                                 f"How much {new['name']}? Say it in kg, litres, packets or pieces.")
             new["unit"] = unit
             p = {**new, "unit_hi": UNIT_HI[unit]}
+    if not p and req.intent == "sale" and req.amount:
+        # A day's takings, or something a stall made itself. Neither has an item in stock.
+        named = req.new_item or req.new_item_hi
+        if not named or turn.db.get(Business, turn.shop.business_id).makes_goods:
+            return turn.propose({"type": "sale", "amount": req.amount},
+                                f"{inr(req.amount)} की नकद बिक्री लिख दूँ?",
+                                f"Record cash sales of {inr(req.amount)}?")
     if not p:
         return turn.ask("कौन सा सामान? यह स्टॉक में नहीं मिला।",
                         "Which product? I could not find it in stock.")
@@ -229,12 +255,18 @@ def names(name, name_hi):
 
 def propose_undo(turn, t):
     what = {"credit_sale": ("उधार", "credit"), "repayment": ("वसूली", "repayment"),
-            "sale": ("बिक्री", "sale"), "add_stock": ("स्टॉक", "stock")}[t["type"]]
-    who = t["customer"] or t["product"]
+            "sale": ("बिक्री", "sale"), "add_stock": ("स्टॉक", "stock"), "expense": ("खर्च", "cost")}[t["type"]]
     size = inr(t["amount"]) if t["amount"] else f"{num(t['quantity'])} {t['unit']}"
     size_hi = inr(t["amount"]) if t["amount"] else f"{num(t['quantity'])} {UNIT_HI[t['unit']]}"
-    who_hi = ledger.find(ledger.customers(turn.db, turn.shop.business_id)
-                         + ledger.products(turn.db, turn.shop.business_id), who)["name_hi"]
+    if t["customer"] or t["product"]:
+        row = ledger.find(ledger.customers(turn.db, turn.shop.business_id)
+                          + ledger.products(turn.db, turn.shop.business_id),
+                          t["customer"] or t["product"])
+        who_hi, who = row["name_hi"], row["name"]
+    elif t["type"] == "expense":
+        who_hi, who = t["cost_hi"], t["cost"]
+    else:
+        who_hi, who = "नकद", "cash"
     return turn.propose({"type": "undo", "transaction_id": t["id"]},
                         f"एंट्री {t['number']}, {who_hi}, {what[0]} {size_hi}, हटा दूँ?",
                         f"Undo entry {t['number']}: {who}, {what[1]} {size}?")
@@ -284,6 +316,14 @@ def receipt(db, shop_id, t, action):
         c = ledger.customer(db, shop_id, t.customer_id)
         hi += f" {c['name_hi']} का कुल उधार अब {inr(c['balance'])} है।"
         en += f" {c['name']} now owes {inr(c['balance'])}."
+    elif t.type == "expense":
+        spent = inr(reports.report(db, shop_id, "month")["totals"]["expenses"])
+        hi += f" इस महीने का कुल खर्च अब {spent} है।"
+        en += f" Costs this month are now {spent}."
+    elif not line["product"]:
+        sold = inr(reports.report(db, shop_id, "today")["totals"]["sales"])
+        hi += f" आज की बिक्री अब {sold} है।"
+        en += f" Today's sales are now {sold}."
     else:
         p = ledger.find(ledger.products(db, shop_id), line["product"])
         hi += f" अब {num(p['stock'])} {p['unit_hi']} {p['name_hi']} स्टॉक में है।"
