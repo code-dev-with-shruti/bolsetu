@@ -100,21 +100,24 @@
   @keyframes pulse { 0% { box-shadow:0 0 0 0 #14713f88 } 100% { box-shadow:0 0 0 18px #14713f00 } }
 
   .book { padding:0; overflow:hidden; }
-  .book h2 { padding:16px 20px 6px 64px; margin:0; color:var(--red-dark); }
-  .book > div + div { border-top:8px solid var(--wash); }
-  .book > div { background:linear-gradient(90deg, transparent 51px, #e79aa6 51px 52px, transparent 52px 55px, #e79aa6 55px 56px, transparent 56px); padding-bottom:10px; }
-  .line { display:flex; align-items:center; gap:12px; min-height:52px; padding:5px 20px 5px 8px; border-top:1px solid var(--rule); }
+  .book { display:flex; flex-direction:column; height:clamp(600px, calc(100vh - 120px), 900px); }
+  .owed { background:var(--red); color:#fff; padding:16px 22px 18px; display:grid; grid-template-columns:1fr auto; align-items:end; }
+  .owed span:first-child { grid-column:1/-1; font-size:18px; } .owed b { font:800 46px/1.1 var(--title); } #owedBy { font-size:17px; padding-bottom:6px; }
+  .pages { display:grid; grid-template-columns:repeat(3,1fr); background:var(--red); padding:0 10px; gap:4px; }
+  .pages button { background:#ffffff26; color:#fff; font-weight:600; border-radius:12px 12px 0 0; padding:8px 6px; line-height:1.2; }
+  .pages button[aria-pressed=true] { background:#fff; color:var(--red-dark); }
+  .paper { flex:1; overflow-y:auto; padding-top:6px; background:linear-gradient(90deg, transparent 51px, #e79aa6 51px 52px, transparent 52px 55px, #e79aa6 55px 56px, transparent 56px); }
+  .line { display:flex; align-items:center; gap:12px; min-height:64px; padding:8px 20px 8px 8px; border-bottom:1px solid var(--rule); }
   .line > svg, .face { flex:none; width:36px; height:36px; margin-right:12px; }
   .face { border-radius:50%; display:grid; place-items:center; font:700 18px/1 var(--title); color:#fff; padding-top:3px; }
-  .line > div { flex:1; line-height:1.3; }
-  .line small { display:block; font-size:14px; font-weight:600; color:var(--green); } .line small.disputed { color:var(--red); }
+  .line > div { flex:1; line-height:1.3; font-size:18px; }
+  .line small { display:block; font-size:15px; color:var(--soft); } .line .agreed, .line .settled { color:var(--green); font-weight:600; } .line .disputed, .line .low { color:var(--red); font-weight:600; }
   .line b { font-size:21px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .line.undone { color:var(--soft); } .line.undone > div { text-decoration:line-through; } .line.undone b { font-size:16px; }
-  .number { flex:none; width:36px; margin-right:12px; text-align:center; color:var(--soft); font-size:15px; }
-  .hear { background:var(--gold-pale); border-radius:10px; width:44px; padding:0; display:grid; place-items:center; } .hear svg { width:22px; height:22px; }
+  .line.undone { color:var(--soft); }  .line.undone b { font-size:16px; }
+  .hear { background:var(--gold-pale); border-radius:10px; padding:4px 14px; margin-top:6px; font-weight:600; font-size:16px; display:flex; align-items:center; gap:8px; } .hear svg { width:20px; height:20px; flex:none; }
   .line.changed { animation:mark 4s ease-out; }
   @keyframes mark { 0%, 60% { background:#ffe28c } 100% { background:transparent } }
-  .empty { color:var(--soft); padding:9px 20px 12px 64px; }
+  .empty { color:var(--soft); padding:14px 20px 14px 68px; }
 
   #board { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
   .wide { grid-column:1/-1; }
@@ -157,7 +160,7 @@
     nav { position:fixed; z-index:5; inset:auto 0 0; background:#fff; border-top:1px solid var(--rule); padding:6px 14px calc(6px + env(safe-area-inset-bottom)); gap:10px; }
     nav button { flex:1; justify-content:center; color:var(--soft); min-height:50px; } nav button[aria-pressed=true] { background:var(--red); color:#fff; }
     body { padding-bottom:calc(66px + env(safe-area-inset-bottom)); }
-    .talk { height:calc(100dvh - 190px); min-height:520px; } #chat { padding:12px 14px; } .composer { padding:8px 10px 10px; } section { padding:18px 16px; } #say { font-size:23px; } #choice button { min-height:56px; font-size:21px; }
+    .talk { height:calc(100dvh - 190px); min-height:520px; } .book { height:auto; } #chat { padding:12px 14px; } .composer { padding:8px 10px 10px; } section { padding:18px 16px; } #say { font-size:23px; } #choice button { min-height:56px; font-size:21px; }
     .hero { grid-template-columns:1fr 1fr; } .hero > div:nth-child(even) { border-left:0; } .hero > :first-child { grid-column:1/-1; grid-row:auto; } .hero b { font-size:24px; } .hero > div { padding:12px 16px; }
     .told { padding:16px; } #back { margin-left:0; } .bar [data-period] { flex:1 1 28%; } .when { flex:1; }
   }
@@ -211,9 +214,9 @@
     </div>
   </section></div>
   <section class="book">
-    <div><h2 data-t="credit"></h2><div id="customers"></div></div>
-    <div><h2 data-t="saved"></h2><div id="recent"></div></div>
-    <div><h2 data-t="stock"></h2><div id="products"></div></div>
+    <div class="owed"><span data-t="toReceive"></span><b id="owed"></b><span id="owedBy"></span></div>
+    <div class="pages"><button type="button" data-page="customers" aria-pressed="true" data-t="pageOwes"></button><button type="button" data-page="recent" aria-pressed="false" data-t="pageWritten"></button><button type="button" data-page="products" aria-pressed="false" data-t="pageLeft"></button></div>
+    <div class="paper" id="customers"></div><div class="paper" id="recent" hidden></div><div class="paper" id="products" hidden></div>
   </section>
 </main>
 <main id="board" hidden>
@@ -247,16 +250,16 @@ const inr = n => "₹" + Number(n).toLocaleString("en-IN");
 // Screen text. Spoken replies come from the server in the chosen language; the screen itself is in
 // Hindi for Hindi, and in English for every other language.
 const TEXT = {
-  en: { name:"BolSetu", tagline:"Just speak. Your khata writes itself.", reset:"Reset demo data", khata:"Khata", board:"Dashboard",
-    hello:"Hello! What should I write down?", tap:"Tap and speak", listening:"Listening. Tap when you finish.",
+  en: { name:"BolSetu", tagline:"Just speak. Your khata writes itself.", reset:"Reset demo data", khata:"Khata", board:"Earnings",
+    hello:"Hello! What should I write down?", tap:"Please tap the mic and speak", listening:"Listening. Tap when you finish.",
     writing:"Writing it down…", saving:"Saving…", cancelling:"Cancelling…", mic:"Allow the microphone for this page, then tap again.",
-    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", credit:"Credit (udhaar)", stock:"Stock", saved:"Saved entries",
-    none:"Nothing saved yet.", undone:"undone", speaking:"Speaking with Sarvam Bulbul v4", noVoice:"No voice: ",
+    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry",
+    none:"Nothing saved yet.", undone:"Undone", speaking:"Speaking with Sarvam Bulbul v4", noVoice:"No voice: ",
     week:"Week", month:"Month", year:"Year", profit:"Profit on goods", sales:"Sales", given:"Credit given", repaid:"Credit repaid",
     bought:"Goods bought", net:"Profit after costs", costs:"Costs", costsTitle:"Shop costs", costKind:"Kind of cost", costName:"For what? (optional)", costNameMust:"For what?", amount:"Amount ₹", add:"Add", total:"Total", noCosts:"No costs recorded in this period.",
     makes:"I make what I sell, such as tea or snacks. Count the full sale as earnings, and enter raw materials as costs.",
     bridge:c => `Now let ${c} agree too, in their own language.`, theirLanguage:"Customer's language", askThem:"Ask the customer",
-    theySpeak:c => `${c}, tap and say yes or no`, theySaid:"Customer said", skip:"Not now", undoIt:"Undo this entry", agreed:"Both agreed", disputed:"Customer disagrees", agreedShare:v => `${v} agreed by both`, before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
+    theySpeak:c => `${c}, please tap the mic and say yes or no`, theySaid:"Customer said", skip:"Not now", undoIt:"Undo this entry", agreed:"Both agreed", disputed:"Customer disagrees", agreedShare:v => `${v} agreed by both`, before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
     beforePast:"vs the one before", read:"Read it to me", salesChart:"Sales", cash:"Cash", onCredit:"On credit",
     profitChart:"Profit on goods, and costs",
     creditChart:"Credit given and repaid", tips:"What to do next", noTips:"Tips appear once there are entries.", items:"What sold",
@@ -265,26 +268,26 @@ const TEXT = {
     sampleOn:"This includes made-up sample entries. Reset demo data removes them.", sampleAdd:"Fill with a sample year",
     sampleOff:"New shop? See how this looks with made-up entries. ",
     units:{kg:"kg", litre:"litre", packet:"packet", piece:"piece"},
-    entry:{ credit_sale:(w, g) => `${w}, credit${g ? ", " + g : ""}`, repayment:w => `${w}, repaid`, sale:(w, g) => g ? `Sold ${g}` : "Cash sales", add_stock:(w, g) => `Stock in, ${g}` } },
-  hi: { name:"बोलसेतु", tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"हिसाब",
-    hello:"नमस्ते! बोलिए, क्या लिखना है?", tap:"दबाकर बोलिए", listening:"सुन रही हूँ। बोलने के बाद दबाइए।",
+    entry:{ credit_sale:(w, g) => `${w} took credit${g ? ": " + g : ""}`, repayment:w => `${w} paid back`, sale:(w, g) => g ? `Sold ${g}` : "Cash sales", add_stock:(w, g) => `Stock came in: ${g}`, expense:(w, g, c) => `Shop cost: ${c}` } },
+  hi: { name:"बोलसेतु", tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"कमाई और खर्च",
+    hello:"नमस्ते जी! बताइए, क्या लिखना है?", tap:"कृपया माइक दबाकर बोलिए", listening:"जी, सुन रही हूँ। बात पूरी होने पर फिर दबाइए।",
     writing:"लिख रही हूँ…", saving:"सेव हो रहा है…", cancelling:"रद्द हो रहा है…", mic:"इस पेज को माइक की इजाज़त दीजिए, फिर दबाइए।",
-    send:"भेजें", type:"या यहाँ लिखिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", credit:"उधार खाता", stock:"स्टॉक", saved:"लिखी हुई एंट्री",
+    send:"भेजें", type:"या यहाँ लिख दीजिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", toReceive:"आपको कुल लेने हैं", owedBy:n => `${n} ${n === 1 ? "ग्राहक" : "ग्राहकों"} से`, pageOwes:"किससे लेना है", pageWritten:"क्या लिखा गया", pageLeft:"सामान कितना बचा", owes:"इनसे लेने हैं", settled:"हिसाब साफ़ है", low:"कम बचा है, मँगवा लीजिए", number:"एंट्री",
     none:"अभी कुछ नहीं लिखा।", undone:"हटाई गई", speaking:"Sarvam Bulbul v4 की आवाज़", noVoice:"आवाज़ नहीं आई: ",
     week:"हफ़्ता", month:"महीना", year:"साल", profit:"सामान पर मुनाफ़ा", sales:"बिक्री", given:"उधार दिया", repaid:"उधार वापस आया",
     bought:"सामान खरीदा", net:"खर्च के बाद मुनाफ़ा", costs:"खर्च", costsTitle:"दुकान का खर्च", costKind:"किस तरह का खर्च", costName:"किस चीज़ का? (ज़रूरी नहीं)", costNameMust:"किस चीज़ का?", amount:"रकम ₹", add:"जोड़ें", total:"कुल", noCosts:"इस समय में कोई खर्च नहीं लिखा।",
-    makes:"मैं जो बेचता हूँ वह खुद बनाता हूँ, जैसे चाय या नाश्ता। पूरी बिक्री कमाई में गिनो, और कच्चा माल खर्च में लिखूँगा।",
-    bridge:c => `अब ${c} से भी, उनकी अपनी भाषा में, हाँ कहलवाइए।`, theirLanguage:"ग्राहक की भाषा", askThem:"ग्राहक से पूछो",
-    theySpeak:c => `${c}, दबाकर हाँ या नहीं बोलिए`, theySaid:"ग्राहक ने कहा", skip:"अभी नहीं", undoIt:"यह एंट्री हटाओ", agreed:"दोनों की हाँ", disputed:"ग्राहक सहमत नहीं", agreedShare:v => `${v} पर दोनों की हाँ`, before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
-    beforePast:"उससे पहले से", read:"पढ़कर सुनाओ", salesChart:"बिक्री", cash:"नकद", onCredit:"उधार",
+    makes:"मैं जो बेचता हूँ वह खुद बनाता हूँ, जैसे चाय या नाश्ता। पूरी बिक्री कमाई में गिनिए, और कच्चा माल खर्च में लिखूँगा।",
+    bridge:c => `अब ${c} से भी, उनकी अपनी भाषा में, हाँ कहलवाइए।`, theirLanguage:"ग्राहक की भाषा", askThem:"ग्राहक से पूछिए",
+    theySpeak:c => `${c} जी, कृपया माइक दबाकर हाँ या नहीं बोलिए`, theySaid:"ग्राहक ने कहा", skip:"अभी नहीं", undoIt:"यह एंट्री हटा दीजिए", agreed:"दोनों की हाँ", disputed:"ग्राहक सहमत नहीं", agreedShare:v => `${v} पर दोनों की हाँ`, before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
+    beforePast:"उससे पहले से", read:"पढ़कर सुनाइए", salesChart:"बिक्री", cash:"नकद", onCredit:"उधार",
     profitChart:"सामान पर मुनाफ़ा और खर्च",
     creditChart:"उधार दिया और वापस आया", tips:"अब क्या करें", noTips:"एंट्री होने पर सुझाव यहाँ दिखेंगे।", items:"क्या बिका",
-    item:"सामान", qty:"मात्रा", unknown:"पता नहीं", table:"सारे आँकड़े दिखाओ", date:"तारीख", noItems:"इस समय में कोई सामान नहीं बिका।",
+    item:"सामान", qty:"मात्रा", unknown:"पता नहीं", table:"सारे आँकड़े देखिए", date:"तारीख", noItems:"इस समय में कोई सामान नहीं बिका।",
     noCost:v => `${v} की बिक्री मुनाफ़े में नहीं जोड़ी, क्योंकि सामान या उसका खरीद दाम नहीं लिखा गया।`,
     sampleOn:"इसमें नमूने की बनाई हुई एंट्री भी हैं। डेमो फिर से शुरू करने पर हट जाएँगी।", sampleAdd:"एक साल का नमूना भरें",
     sampleOff:"नई दुकान? नमूने की एंट्री के साथ देखिए। ",
     units:{kg:"किलो", litre:"लीटर", packet:"पैकेट", piece:"पीस"},
-    entry:{ credit_sale:(w, g) => `${w}, उधार${g ? ", " + g : ""}`, repayment:w => `${w}, वापस किया`, sale:(w, g) => g ? `बिक्री, ${g}` : "नकद बिक्री", add_stock:(w, g) => `स्टॉक आया, ${g}` } },
+    entry:{ credit_sale:(w, g) => `${w} ने उधार लिया${g ? ": " + g : ""}`, repayment:w => `${w} ने पैसे लौटाए`, sale:(w, g) => g ? `${g} बेचा` : "नकद बिक्री", add_stock:(w, g) => `सामान आया: ${g}`, expense:(w, g, c) => `दुकान का खर्च: ${c}` } },
 };
 let language = "hi-IN", languages = [], kinds = [], people = [], T = TEXT.hi, period = "month", offset = 0, shown;
 const hindi = () => T === TEXT.hi;
@@ -345,26 +348,42 @@ function scene(state, amount) {
   $("theirLanguage").textContent = ["ask", "agreed", "disputed"].includes(state) ? own($("theirs").value) : T.customer;
 }
 
-function lines(id, rows, empty) {
-  const box = $(id);
-  box.replaceChildren(...rows.map(({ key, icon, label, value, mark, undone, ask }) => {
-    const row = document.createElement("div"), b = document.createElement("b");
-    row.className = "line" + (key in seen && seen[key] !== value ? " changed" : "") + (undone ? " undone" : "");
+const KINDS = {  // What each kind of entry looks like: money going out on credit, coming back, and so on.
+  credit_sale: ["#b85c00", "M12 24L24 12M14 12h10v10"], repayment: ["#14713f", "M24 12L12 24M12 14v10h10"],
+  sale: ["#1f5fa8", "M12 11h12M12 16h12M17 11c6 0 6 9 0 9h-4l8 7"], add_stock: ["#6b3fa0", "M18 11v14M11 18h14"],
+  expense: ["#a81530", "M11 18h14"] };
+function kindOf(type) {
+  const box = document.createElement("template"), [colour, path] = KINDS[type];
+  box.innerHTML = `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="18" fill="${colour}"/><path d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return box.content.firstChild;
+}
+
+// Each row says one thing in plain words. notes: smaller lines below, as [words, style].
+function lines(id, rows) {
+  $(id).replaceChildren(...rows.map(({ key, icon, label, value, notes = [], undone, ask }) => {
+    const row = el("div", "", "line" + (key in seen && seen[key] !== value ? " changed" : "") + (undone ? " undone" : ""));
     seen[key] = value;
-    b.textContent = value;
     const words = el("div", label);
-    if (mark) words.append(el("small", T[mark], mark));
-    row.append(icon, words, b);
+    words.append(...notes.filter(Boolean).map(([text, style]) => el("small", text, style)));
     if (ask) {
-      const button = document.createElement("button");
-      button.type = "button"; button.className = "hear"; button.innerHTML = SPEAKER;
-      button.title = button.ariaLabel = T.askThem;
+      const button = el("button", "", "hear");
+      button.type = "button";
+      button.innerHTML = SPEAKER;
+      button.append(T.askThem);
       button.onclick = ask;
-      b.before(button);
+      words.append(button);
     }
+    row.append(icon, words, el("b", value));
     return row;
   }));
-  if (!rows.length) box.innerHTML = `<div class="empty">${empty}</div>`;
+  if (!rows.length) $(id).append(el("div", T.none, "empty"));
+}
+
+function openPage(page) {
+  document.querySelectorAll("[data-page]").forEach(b => {
+    b.setAttribute("aria-pressed", b.dataset.page === page);
+    $(b.dataset.page).hidden = b.dataset.page !== page;
+  });
 }
 
 async function refresh() {
@@ -375,21 +394,28 @@ async function refresh() {
   showHistory(talk, s.recent);
   const nameOf = (rows, name) => named(rows.find(x => x.name === name) || { name, name_hi: name });
   const measure = (n, unit) => `${n} ${T.units[unit]}`;
-  lines("customers", s.customers.map((c, i) => ({ key: "c" + c.id, icon: face(c, i), label: named(c), value: inr(c.balance) })), T.none);
-  lines("products", s.products.map((p, i) => ({ key: "p" + p.id, icon: picture(p, i), label: named(p), value: measure(p.stock, p.unit) })), T.none);
+  const owing = s.customers.filter(c => c.balance > 0);
+  $("owed").textContent = inr(owing.reduce((sum, c) => sum + c.balance, 0));
+  $("owedBy").textContent = T.owedBy(owing.length);
+  lines("customers", s.customers.map((c, i) => ({ key: "c" + c.id, icon: face(c, i), label: named(c), value: inr(c.balance),
+    order: c.balance, notes: [c.balance > 0 ? [T.owes] : [T.settled, "settled"]] })).sort((a, b) => b.order - a.order));
+  lines("products", s.products.map((p, i) => ({ key: "p" + p.id, icon: picture(p, i), label: named(p),
+    value: measure(p.stock, p.unit), notes: [p.low && [T.low, "low"]] })));
+  const when = new Intl.DateTimeFormat(hindi() ? "hi-IN" : "en-IN", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit" });
   lines("recent", s.recent.map(t => {
     const goods = t.product && `${nameOf(s.products, t.product)} ${measure(t.quantity, t.unit)}`;
-    const label = t.type === "expense" ? (hindi() ? t.cost_hi : t.cost) : T.entry[t.type](t.customer && nameOf(s.customers, t.customer), goods);
     const undone = t.status === "undone";
-    return { key: "t" + t.id, icon: el("span", t.number, "number"), label, undone, mark: undone ? null : t.customer_answer,
-      value: undone ? T.undone : t.amount ? inr(t.amount) : "",
+    return { key: "t" + t.id, icon: kindOf(t.type), undone,
+      label: T.entry[t.type](t.customer && nameOf(s.customers, t.customer), goods, hindi() ? t.cost_hi : t.cost),
+      value: t.amount ? inr(t.amount) : "",
+      notes: [[`${T.number} ${t.number}, ${when.format(new Date(t.created_at))}`], undone ? [T.undone, "disputed"] : t.customer_answer && [T[t.customer_answer], t.customer_answer]],
       ask: t.customer && !undone && t.customer_answer !== "agreed" && (() => {
         offer(t);
         $("scene").scrollIntoView({ block: "nearest" });
         toEnd();
         $("theirs").focus();
       }) };
-  }), T.none);
+  }));
 }
 
 function showHistory({ messages, pending_id }, recent) {
@@ -520,6 +546,9 @@ async function run(label, path, body) {
     if (r.status === "ask") { asking = r; $("heard").textContent = ""; }
     else if (r.status !== "unclear") asking = null;
     show(r);
+    // Turn the khata to the page that just changed.
+    if (["agreed", "disputed"].includes(r.status) || r.transaction?.status === "undone") openPage("recent");
+    else if (r.status === "saved") openPage({ credit_sale: "customers", repayment: "customers", expense: "recent" }[r.transaction.type] ?? "products");
     await refresh();
     whoseTurn(["agreed", "disputed"].includes(r.status));
     // The slip shows the entry being talked about, not the total owed.
@@ -701,6 +730,7 @@ function chart(id, buckets, series, stacked) {
 }
 
 const board = () => drawBoard().catch(e => { $("summary").textContent = e.message; });
+document.querySelectorAll("[data-page]").forEach(b => { b.onclick = () => openPage(b.dataset.page); });
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
   hush();
   document.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-pressed", x === b));
