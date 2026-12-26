@@ -1,3 +1,4 @@
+# BolSetu in one container: the backend also serves the frontend, on port 8000.
 FROM python:3.13-slim
 WORKDIR /app
 COPY backend/requirements.txt backend/
