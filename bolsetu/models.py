@@ -1,0 +1,150 @@
+"""Database tables. Every shop record carries a business_id."""
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import (JSON, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text,
+                        TypeDecorator, UniqueConstraint)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def now():
+    """UTC without tzinfo, so SQLite and PostgreSQL store the same thing."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class Quantity(TypeDecorator):
+    """Kept as whole thousandths, so 0.1 + 0.2 kg is exactly 0.3 kg."""
+    impl = Integer
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else round(value * 1000)
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else int(value) / 1000
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    preferred_language: Mapped[str] = mapped_column(String(10), default="hi-IN")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class Business(Base):
+    __tablename__ = "businesses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(80))
+
+
+class Product(Base):
+    """Stock is not stored here. It is the sum of the product's inventory movements."""
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    name_hi: Mapped[str] = mapped_column(String(40))
+    unit: Mapped[str] = mapped_column(String(10))
+    sale_price: Mapped[int | None]
+    reorder_level: Mapped[float | None] = mapped_column(Quantity)
+
+
+class Customer(Base):
+    """The balance is not stored here. It is worked out from the transactions."""
+    __tablename__ = "customers"
+    __table_args__ = (UniqueConstraint("business_id", "name"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    name_hi: Mapped[str] = mapped_column(String(40))
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("business_id", "number"),
+        CheckConstraint("type IN ('add_stock', 'sale', 'credit_sale', 'repayment')"),
+        CheckConstraint("status IN ('posted', 'undone')"),
+        CheckConstraint("amount > 0"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    number: Mapped[int | None]  # Counts up within one shop. Empty for opening balances.
+    type: Mapped[str] = mapped_column(String(20))
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"))
+    amount: Mapped[int | None]  # Whole rupees.
+    status: Mapped[str] = mapped_column(String(10), default="posted")
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class TransactionItem(Base):
+    __tablename__ = "transaction_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    quantity: Mapped[float] = mapped_column(Quantity)
+
+
+class InventoryMovement(Base):
+    """Every change to stock, plus or minus. Rows are only ever added."""
+    __tablename__ = "inventory_movements"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id"))
+    change: Mapped[float] = mapped_column(Quantity)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class ConversationSession(Base):
+    """One browser. The cookie holds a random token and only its hash is stored."""
+    __tablename__ = "conversation_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"))
+    open_question: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)
+
+
+class PendingAction(Base):
+    """An entry read back to the shopkeeper that is waiting for a yes."""
+    __tablename__ = "pending_actions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("conversation_sessions.id"), index=True)
+    action: Mapped[dict] = mapped_column(JSON)
+    heard: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(String(20))
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id"))
+    heard: Mapped[str] = mapped_column(Text)  # The words the entry came from.
+    before: Mapped[dict] = mapped_column(JSON)
+    after: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class CreditUse(Base):
+    """One Sarvam call and what it cost, in rupees of credits (estimated from list prices)."""
+    __tablename__ = "credit_use"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    credits: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)

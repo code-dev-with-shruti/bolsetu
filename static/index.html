@@ -95,7 +95,9 @@ async function api(path, body) {
   const res = await fetch(path, options);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(typeof err.detail === "string" ? err.detail : "Something went wrong. Check the terminal window.");
+    const error = new Error(typeof err.detail === "string" ? err.detail : "Something went wrong. Check the terminal window.");
+    error.heard = err.heard;
+    throw error;
   }
   return res;
 }
@@ -116,17 +118,20 @@ function lines(id, rows, empty) {
 }
 
 const entry = {
-  credit_sale: t => [`#${t.id} ${t.customer}, credit`, inr(t.amount)],
-  repayment: t => [`#${t.id} ${t.customer}, repaid`, inr(t.amount)],
-  sale: t => [`#${t.id} Sold ${t.quantity} ${t.unit} ${t.product}`, inr(t.amount)],
-  add_stock: t => [`#${t.id} Stock in, ${t.product}`, `${t.quantity} ${t.unit}`],
+  credit_sale: t => [`${t.customer}, credit${t.product ? `, ${t.quantity} ${t.unit} ${t.product}` : ""}`, inr(t.amount)],
+  repayment: t => [`${t.customer}, repaid`, inr(t.amount)],
+  sale: t => [`Sold ${t.quantity} ${t.unit} ${t.product}`, inr(t.amount)],
+  add_stock: t => [`Stock in, ${t.product}`, `${t.quantity} ${t.unit}`],
 };
 
 async function refresh() {
   const s = await (await api("/api/state")).json();
   lines("customers", s.customers.map(c => ["c" + c.id, `${c.name_hi} ${c.name}`, inr(c.balance)]));
   lines("products", s.products.map(p => ["p" + p.id, `${p.name_hi} ${p.name}`, `${p.stock} ${p.unit}`]));
-  lines("recent", s.recent.map(t => ["t" + t.id, ...entry[t.type](t)]), "Nothing saved yet today.");
+  lines("recent", s.recent.map(t => {
+    const [label, value] = entry[t.type](t);
+    return ["t" + t.id, `#${t.number} ${label}`, t.status === "undone" ? "undone" : value];
+  }), "Nothing saved yet today.");
 }
 
 async function speak(text) {
@@ -165,6 +170,7 @@ async function run(label, path, body) {
     status("Tap and speak");
     await refresh();
   } catch (e) {
+    if (e.heard) $("text").value = e.heard;  // Heard but not understood: ready to send again.
     status(e.message);
   }
 }
@@ -178,6 +184,7 @@ $("mic").onclick = async () => {
   const chunks = [];
   recorder = new MediaRecorder(stream);
   recorder.ondataavailable = e => chunks.push(e.data);
+  const started = Date.now();
   recorder.onstop = () => {
     clearTimeout(stopTimer);
     stream.getTracks().forEach(t => t.stop());
@@ -186,7 +193,8 @@ $("mic").onclick = async () => {
     const type = recorder.mimeType.split(";")[0] || "audio/webm";
     const form = new FormData();
     form.append("audio", new Blob(chunks, { type }), "speech." + (type.includes("mp4") ? "m4a" : "webm"));
-    run("Writing it down…", "/api/voice", form);
+    form.append("seconds", Math.max(1, (Date.now() - started) / 1000).toFixed(1));
+    run("Writing it down…", "/api/assistant/voice", form);
   };
   recorder.start();
   stopTimer = setTimeout(() => recorder.state === "recording" && recorder.stop(), MAX_SECONDS * 1000);
@@ -194,15 +202,15 @@ $("mic").onclick = async () => {
   $("mic").setAttribute("aria-label", "Stop");
   status("Listening. Tap when you finish.");
 };
-$("yes").onclick = () => run("Saving…", "/api/confirm", { id: pendingId });
-$("no").onclick = () => run("Cancelling…", "/api/cancel", { id: pendingId });
+$("yes").onclick = () => run("Saving…", "/api/actions/confirm", { id: pendingId });
+$("no").onclick = () => run("Cancelling…", "/api/actions/cancel", { id: pendingId });
 $("typed").onsubmit = e => {
   e.preventDefault();
   const text = $("text").value.trim();
-  if (text) { $("text").value = ""; run("Writing it down…", "/api/message", { text }); }
+  if (text) { $("text").value = ""; run("Writing it down…", "/api/assistant/message", { text }); }
 };
 $("reset").onclick = async () => { hush(); await api("/api/reset", {}); location.reload(); };
-refresh().catch(e => status(e.message));
+api("/api/session", {}).then(refresh).catch(e => status(e.message));
 </script>
 </body>
 </html>

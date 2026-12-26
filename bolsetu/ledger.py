@@ -1,0 +1,330 @@
+"""The shop's rules. This is the only module that writes shop records.
+
+The language model never reaches this code directly. The assistant builds an action from
+checked ids and numbers, and post() runs it after the shopkeeper says yes.
+"""
+import difflib
+from datetime import datetime, time, timedelta, timezone
+
+from sqlalchemy import case, delete, func, select
+
+from .models import (IST, AuditLog, Business, ConversationSession, Customer, InventoryMovement,
+                     PendingAction, Product, Transaction, TransactionItem, User)
+
+UNIT_HI = {"kg": "किलो", "litre": "लीटर", "packet": "पैकेट", "piece": "पीस"}
+MAX_AMOUNT = 1_000_000
+MAX_QUANTITY = 100_000
+
+# name, Hindi name, unit, price, reorder level, opening stock
+DEMO_PRODUCTS = [
+    ("Rice", "चावल", "kg", 60, 10, 40),
+    ("Dal", "दाल", "kg", 140, 5, 15),
+    ("Sugar", "चीनी", "kg", 45, 8, 25),
+    ("Oil", "तेल", "litre", 150, 5, 12),
+    ("Tea", "चाय", "packet", 40, 10, 6),
+]
+DEMO_CUSTOMERS = [("Ramesh", "रमेश", 1200), ("Sunita", "सुनीता", 450), ("Imran", "इमरान", None)]
+
+
+class RecordError(Exception):
+    """A request the records do not allow. Carries Hindi and English text."""
+
+    def __init__(self, hi, en):
+        super().__init__(en)
+        self.hi, self.en = hi, en
+
+
+# Shops
+
+def create_demo_shop(db):
+    user = User(name="Demo shopkeeper")
+    db.add(user)
+    db.flush()
+    shop = Business(owner_user_id=user.id, name="Demo Kirana")
+    db.add(shop)
+    db.flush()
+    seed(db, shop.id, user.id)
+    return shop, user
+
+
+def seed(db, shop_id, user_id):
+    for name, name_hi, unit, price, reorder, stock in DEMO_PRODUCTS:
+        product = Product(business_id=shop_id, name=name, name_hi=name_hi, unit=unit,
+                          sale_price=price, reorder_level=reorder)
+        db.add(product)
+        db.flush()
+        _insert(db, shop_id, user_id, "add_stock", None, None, product.id, stock, opening=True)
+    for name, name_hi, owed in DEMO_CUSTOMERS:
+        customer = Customer(business_id=shop_id, name=name, name_hi=name_hi)
+        db.add(customer)
+        db.flush()
+        if owed:
+            _insert(db, shop_id, user_id, "credit_sale", customer.id, owed, None, None, opening=True)
+
+
+def reset(db, shop_id, user_id):
+    lock(db, shop_id)
+    ids = select(Transaction.id).where(Transaction.business_id == shop_id)
+    sessions = select(ConversationSession.id).where(ConversationSession.business_id == shop_id)
+    db.execute(delete(PendingAction).where(PendingAction.session_id.in_(sessions)))
+    db.execute(delete(TransactionItem).where(TransactionItem.transaction_id.in_(ids)))
+    for table in (AuditLog, InventoryMovement, Transaction, Customer, Product):
+        db.execute(delete(table).where(table.business_id == shop_id))
+    seed(db, shop_id, user_id)
+
+
+def lock(db, shop_id):
+    """Writes to one shop wait for each other, so two phones cannot sell the same last kilo."""
+    db.execute(select(Business.id).where(Business.id == shop_id).with_for_update())
+
+
+# Reading
+
+def customers(db, shop_id, customer_id=None):
+    owed = func.coalesce(func.sum(case(
+        (Transaction.type == "credit_sale", Transaction.amount),
+        (Transaction.type == "repayment", -Transaction.amount), else_=0)), 0)
+    query = (select(Customer, owed)
+             .outerjoin(Transaction, (Transaction.customer_id == Customer.id)
+                        & (Transaction.status == "posted"))
+             .where(Customer.business_id == shop_id).group_by(Customer.id).order_by(Customer.id))
+    if customer_id is not None:
+        query = query.where(Customer.id == customer_id)
+    return [{"id": c.id, "name": c.name, "name_hi": c.name_hi, "balance": int(balance)}
+            for c, balance in db.execute(query)]
+
+
+def products(db, shop_id, product_id=None):
+    query = (select(Product, func.sum(InventoryMovement.change))
+             .outerjoin(InventoryMovement, InventoryMovement.product_id == Product.id)
+             .where(Product.business_id == shop_id).group_by(Product.id).order_by(Product.id))
+    if product_id is not None:
+        query = query.where(Product.id == product_id)
+    return [{"id": p.id, "name": p.name, "name_hi": p.name_hi, "unit": p.unit,
+             "unit_hi": UNIT_HI[p.unit], "price": p.sale_price, "stock": stock or 0,
+             "reorder_level": p.reorder_level,
+             "low": p.reorder_level is not None and (stock or 0) <= p.reorder_level}
+            for p, stock in db.execute(query)]
+
+
+def customer(db, shop_id, id_):
+    return next(iter(customers(db, shop_id, id_)), None)
+
+
+def product(db, shop_id, id_):
+    return next(iter(products(db, shop_id, id_)), None)
+
+
+def find(rows, *names):
+    """The row with one of these names, in either script."""
+    wanted = {n.strip().casefold() for n in names if n and n.strip()}
+    return next((r for r in rows if wanted & {r["name"].casefold(), r["name_hi"].casefold()}), None)
+
+
+def find_similar(rows, *names):
+    """The row whose name is close enough that speech recognition may have confused them."""
+    best, score = None, 0.75
+    for row in rows:
+        for name in filter(None, names):
+            for known in (row["name"], row["name_hi"]):
+                ratio = difflib.SequenceMatcher(None, name.casefold(), known.casefold()).ratio()
+                if ratio >= score:
+                    best, score = row, ratio
+    return best
+
+
+def transactions(db, shop_id, limit=50, customer_id=None, type_=None, transaction_id=None,
+                 posted_only=False):
+    query = (select(Transaction, Customer.name, Product.name, Product.unit, TransactionItem.quantity)
+             .outerjoin(Customer, Customer.id == Transaction.customer_id)
+             .outerjoin(TransactionItem, TransactionItem.transaction_id == Transaction.id)
+             .outerjoin(Product, Product.id == TransactionItem.product_id)
+             .where(Transaction.business_id == shop_id, Transaction.number.is_not(None))
+             .order_by(Transaction.number.desc()).limit(limit))
+    if customer_id is not None:
+        query = query.where(Transaction.customer_id == customer_id)
+    if type_ is not None:
+        query = query.where(Transaction.type == type_)
+    if transaction_id is not None:
+        query = query.where(Transaction.id == transaction_id)
+    if posted_only:
+        query = query.where(Transaction.status == "posted")
+    return [{"id": t.id, "number": t.number, "type": t.type, "status": t.status, "amount": t.amount,
+             "customer": customer_name, "product": product_name, "unit": unit, "quantity": quantity,
+             "created_at": local(t.created_at)}
+            for t, customer_name, product_name, unit, quantity in db.execute(query)]
+
+
+def daily_report(db, shop_id, day=None):
+    """Totals for one Indian calendar day. Undone entries do not count."""
+    day = day or datetime.now(IST).date()
+    start = datetime.combine(day, time(), IST).astimezone(timezone.utc).replace(tzinfo=None)
+    totals = dict(db.execute(
+        select(Transaction.type, func.sum(Transaction.amount))
+        .where(Transaction.business_id == shop_id, Transaction.number.is_not(None),
+               Transaction.status == "posted", Transaction.created_at >= start,
+               Transaction.created_at < start + timedelta(days=1))
+        .group_by(Transaction.type)).all())
+    return {"date": day.isoformat(), "cash_sales": int(totals.get("sale") or 0),
+            "credit_sales": int(totals.get("credit_sale") or 0),
+            "repayments": int(totals.get("repayment") or 0)}
+
+
+def low_stock(db, shop_id):
+    return [p for p in products(db, shop_id) if p["low"]]
+
+
+def audit(db, shop_id, limit=50):
+    rows = db.scalars(select(AuditLog).where(AuditLog.business_id == shop_id)
+                      .order_by(AuditLog.id.desc()).limit(limit))
+    return [{"action": a.action, "transaction_id": a.transaction_id, "heard": a.heard,
+             "before": a.before, "after": a.after, "created_at": local(a.created_at)} for a in rows]
+
+
+# Writing
+
+def check(db, shop_id, action):
+    """Business rules. Run when an entry is read back, and again when it is saved."""
+    if action["type"] == "undo":
+        return _check_undo(db, shop_id, action["transaction_id"])
+    if (action.get("amount") or 0) > MAX_AMOUNT or (action.get("quantity") or 0) > MAX_QUANTITY:
+        raise RecordError("यह संख्या बहुत बड़ी है, फिर से बोलिए।",
+                          "That number looks too large. Please say it again.")
+    if action["type"] in ("sale", "credit_sale") and action.get("product_id"):
+        p = product(db, shop_id, action["product_id"])
+        if action["quantity"] > p["stock"]:
+            raise RecordError(f"स्टॉक में सिर्फ़ {num(p['stock'])} {p['unit_hi']} {p['name_hi']} है।",
+                              f"Only {num(p['stock'])} {p['unit']} of {p['name']} is in stock.")
+    if action["type"] == "repayment":
+        c = customer(db, shop_id, action["customer_id"])
+        if action["amount"] > c["balance"]:
+            raise RecordError(f"{c['name_hi']} का उधार सिर्फ़ {inr(c['balance'])} है।",
+                              f"{c['name']} only owes {inr(c['balance'])}.")
+
+
+def _check_undo(db, shop_id, transaction_id):
+    t = _posted(db, shop_id, transaction_id)
+    if t.type == "credit_sale":
+        c = customer(db, shop_id, t.customer_id)
+        if c["balance"] < t.amount:
+            raise RecordError(f"{c['name_hi']} इसका पैसा चुका चुके हैं, इसलिए यह एंट्री नहीं हट सकती।",
+                              f"{c['name']} has already repaid some of this, so it cannot be undone.")
+    if t.type == "add_stock":
+        item = db.scalar(select(TransactionItem).where(TransactionItem.transaction_id == t.id))
+        p = product(db, shop_id, item.product_id)
+        if p["stock"] < item.quantity:
+            raise RecordError(f"इसमें से कुछ {p['name_hi']} बिक चुका है, इसलिए यह एंट्री नहीं हट सकती।",
+                              f"Some of this {p['name']} is already sold, so it cannot be undone.")
+
+
+def _posted(db, shop_id, transaction_id):
+    t = db.scalar(select(Transaction).where(
+        Transaction.id == transaction_id, Transaction.business_id == shop_id,
+        Transaction.number.is_not(None), Transaction.status == "posted"))
+    if not t:
+        raise RecordError("यह एंट्री नहीं मिली या पहले ही हट चुकी है।",
+                          "That entry was not found, or it is already undone.")
+    return t
+
+
+def post(db, shop_id, user_id, action, heard):
+    """Save one confirmed action. Returns the transaction it wrote or undid."""
+    lock(db, shop_id)
+    check(db, shop_id, action)
+    if action["type"] == "undo":
+        return _undo(db, shop_id, user_id, action["transaction_id"], heard)
+
+    # New customers and products are created only here, after the shopkeeper has said yes.
+    customer_id, product_id = action.get("customer_id"), action.get("product_id")
+    if action.get("new_customer"):
+        customer_id = _create(db, shop_id, Customer, customers(db, shop_id), action["new_customer"])
+    if action.get("new_product"):
+        product_id = _create(db, shop_id, Product, products(db, shop_id), action["new_product"])
+
+    before = _snapshot(db, shop_id, customer_id, product_id)
+    t = _insert(db, shop_id, user_id, action["type"], customer_id, action.get("amount"),
+                product_id, action.get("quantity"))
+    _log(db, t, user_id, action["type"], heard, before,
+         _snapshot(db, shop_id, customer_id, product_id))
+    return t
+
+
+def _create(db, shop_id, table, existing, fields):
+    row = find(existing, fields["name"], fields["name_hi"])
+    if row:  # Another phone added it while this entry was waiting.
+        return row["id"]
+    row = table(business_id=shop_id, **fields)
+    db.add(row)
+    db.flush()
+    return row.id
+
+
+def _insert(db, shop_id, user_id, type_, customer_id, amount, product_id, quantity, opening=False):
+    number = None
+    if not opening:
+        number = 1 + (db.scalar(select(func.max(Transaction.number))
+                                .where(Transaction.business_id == shop_id)) or 0)
+    t = Transaction(business_id=shop_id, number=number, type=type_, customer_id=customer_id,
+                    amount=amount, created_by=user_id)
+    db.add(t)
+    db.flush()
+    if product_id:
+        change = quantity if type_ == "add_stock" else -quantity
+        db.add_all([
+            TransactionItem(transaction_id=t.id, product_id=product_id, quantity=quantity),
+            InventoryMovement(business_id=shop_id, product_id=product_id, transaction_id=t.id,
+                              change=change)])
+        db.flush()
+    return t
+
+
+def _undo(db, shop_id, user_id, transaction_id, heard):
+    t = _posted(db, shop_id, transaction_id)
+    item = db.scalar(select(TransactionItem).where(TransactionItem.transaction_id == t.id))
+    product_id = item.product_id if item else None
+    before = _snapshot(db, shop_id, t.customer_id, product_id)
+    t.status = "undone"
+    if item:
+        change = -item.quantity if t.type == "add_stock" else item.quantity
+        db.add(InventoryMovement(business_id=shop_id, product_id=product_id, transaction_id=t.id,
+                                 change=change))
+    db.flush()
+    _log(db, t, user_id, "undo", heard, before, _snapshot(db, shop_id, t.customer_id, product_id))
+    return t
+
+
+def _snapshot(db, shop_id, customer_id, product_id):
+    state = {}
+    if customer_id:
+        c = customer(db, shop_id, customer_id)
+        state["customer"] = {k: c[k] for k in ("id", "name", "balance")}
+    if product_id:
+        p = product(db, shop_id, product_id)
+        state["product"] = {k: p[k] for k in ("id", "name", "stock", "unit")}
+    return state
+
+
+def _log(db, t, user_id, action, heard, before, after):
+    db.add(AuditLog(business_id=t.business_id, actor_id=user_id, action=action,
+                    transaction_id=t.id, heard=heard, before=before, after=after))
+
+
+# Formatting
+
+def local(moment):
+    return moment.replace(tzinfo=timezone.utc).astimezone(IST).isoformat(timespec="seconds")
+
+
+def num(value):
+    return f"{value:.3f}".rstrip("0").rstrip(".")
+
+
+def inr(amount):
+    """1234567 -> ₹12,34,567"""
+    s = str(int(amount))
+    head, tail = s[:-3], s[-3:]
+    groups = []
+    while head:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    return "₹" + ",".join(groups + [tail])

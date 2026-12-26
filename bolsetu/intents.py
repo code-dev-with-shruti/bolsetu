@@ -1,0 +1,71 @@
+"""The only shapes a spoken request may take. Anything else from the model is rejected."""
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Intent = Literal["add_stock", "sale", "credit_sale", "repayment", "check_stock", "check_balance",
+                 "daily_summary", "low_stock", "undo_last", "unclear_payment", "unsupported"]
+
+
+class Request(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    intent: Intent
+    customer_id: Optional[int] = None
+    new_customer: Optional[str] = Field(default=None, max_length=40)
+    new_customer_hi: Optional[str] = Field(default=None, max_length=40)
+    product_id: Optional[int] = None
+    new_item: Optional[str] = Field(default=None, max_length=40)
+    new_item_hi: Optional[str] = Field(default=None, max_length=40)
+    quantity: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    unit: Optional[str] = None
+    amount: Optional[int] = Field(default=None, gt=0)
+
+
+_TYPES = {"intent": {"type": "string", "enum": list(Intent.__args__)},
+          "customer_id": {"type": ["integer", "null"]}, "product_id": {"type": ["integer", "null"]},
+          "quantity": {"type": ["number", "null"]}, "amount": {"type": ["integer", "null"]}}
+
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {name: _TYPES.get(name, {"type": ["string", "null"]})
+                   for name in Request.model_fields},
+    "required": list(Request.model_fields),
+    "additionalProperties": False,
+}
+
+PROMPT = """You turn what an Indian shopkeeper says (Hindi, English or mixed) into one JSON object.
+
+Intents:
+- add_stock: goods arrived, or the shopkeeper asks to write, put or add an item in stock
+  (stock mein likho, daalo, jodo, add karo). Needs quantity, unit, and product_id or a new item.
+- sale: goods sold for cash. Needs product_id, quantity, unit. amount only if spoken.
+- credit_sale: a customer took goods on credit (udhaar). Needs a customer, and amount or a product.
+  Fill product_id, quantity and unit if goods are named.
+- repayment: a customer paid back credit (udhaar chukaya, wapas kiya, jama kiya). Needs customer_id, amount.
+- check_stock: asks how much of a product is left. Needs product_id.
+- check_balance: asks what a customer owes. customer_id, or null for everyone together.
+- daily_summary: asks about today's sales.
+- low_stock: asks what is running out or needs to be ordered.
+- undo_last: asks to remove or cancel the last saved entry (pichli entry hatao, galat likh diya).
+- unclear_payment: a customer gave money but it is not said whether it repays credit,
+  for example "Ramesh ne 500 diye". Fill customer_id and amount.
+- unsupported: anything else.
+
+Rules:
+- Use only ids from the lists. If a name is not in the lists, use null. Never pick a similar one.
+- add_stock only: if the item is not in Products, set product_id to null, new_item to its common
+  name in English letters and new_item_hi to its name in Devanagari, for example "Gud" and "गुड़".
+  Its unit is kg, litre, piece or packet. Convert grams and ml. In every other case both are null.
+- If a customer is named who is not in Customers, set customer_id to null, new_customer to the name
+  in English letters and new_customer_hi to it in Devanagari. In every other case both are null.
+- The words come from speech recognition, so one stray word may be wrong. Go by the rest.
+- Use null for anything not said. Never guess a number.
+- amount is in whole rupees. Give quantity in the product's own unit, converting grams or ml.
+  If the spoken unit cannot be converted (bori, packet), return the spoken unit unchanged.
+- If an earlier request is given, the new words answer the question or correct it. Combine the two,
+  and where they differ use the new words.
+
+Customers: {customers}
+Products: {products}
+
+Return only the JSON object."""
