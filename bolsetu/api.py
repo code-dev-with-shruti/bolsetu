@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 
-from . import ai, assistant, config, db, graph, ledger, reports
+from . import agreement, ai, assistant, config, db, graph, ledger, reports
 from .db import session
 from .languages import LANGUAGES
 from .models import IST, Business, ConversationSession, Message, PendingAction, User, now
@@ -44,6 +44,10 @@ class Cost(BaseModel):
     name: Optional[str] = Field(default=None, max_length=40)
     amount: int = Field(gt=0, le=ledger.MAX_AMOUNT)
     day: Optional[date] = None
+
+
+class Agreed(BaseModel):
+    agreed: bool
 
 
 class ShopSettings(BaseModel):
@@ -170,20 +174,23 @@ def set_language(shop: Shop, body: Language):
 @app.post("/api/voice/transcribe")
 def transcribe(shop: Shop, audio: UploadFile = File(),
                seconds: float = Form(default=MAX_SECONDS, gt=0, le=MAX_SECONDS)):
+    return {"text": hear(shop, audio, seconds)}
+
+
+def hear(shop, audio, seconds, language="unknown"):
     data = audio.file.read(MAX_AUDIO_BYTES + 1)
     if len(data) > MAX_AUDIO_BYTES:
         raise HTTPException(413, "That recording is too long. Keep it under 30 seconds.")
     with session() as s:
         rows = ledger.customers(s, shop.business_id) + ledger.products(s, shop.business_id)
-    text = ai.transcribe(data, audio.filename, audio.content_type, seconds,
-                         [r["name_hi"] for r in rows][:50])
-    return {"text": text}
+    return ai.transcribe(data, audio.filename, audio.content_type, seconds,
+                         [r["name_hi"] for r in rows][:50], language)
 
 
 @app.post("/api/assistant/voice")
 def voice(shop: Shop, audio: UploadFile = File(),
           seconds: float = Form(default=MAX_SECONDS, gt=0, le=MAX_SECONDS)):
-    text = transcribe(shop, audio, seconds)["text"]
+    text = hear(shop, audio, seconds)
     if not text:
         return localised(shop, assistant.reply(
             "answer", "आवाज़ नहीं आई, फिर से बोलिए।", "I could not hear you. Please try again.", heard=""))
@@ -210,6 +217,28 @@ def confirm(shop: Shop, body: ActionId):
 def cancel(shop: Shop, body: ActionId):
     reply = localised(shop, assistant.cancel(shop, body.id))
     return remember(shop, LANGUAGES[language_of(shop)][3], reply)
+
+
+# The bridge: the customer agrees to an entry in their own language
+
+@app.post("/api/transactions/{transaction_id}/ask-customer")
+def ask_customer(shop: Shop, transaction_id: int, body: Language):
+    return agreement.ask(shop, transaction_id, body.language)
+
+
+@app.post("/api/transactions/{transaction_id}/customer-voice")
+def customer_voice(shop: Shop, transaction_id: int, audio: UploadFile = File(),
+                   seconds: float = Form(default=MAX_SECONDS, gt=0, le=MAX_SECONDS)):
+    # The language is known here, which helps with an answer of one short word.
+    text = hear(shop, audio, seconds, agreement.language(shop, transaction_id))
+    reply = agreement.hear(shop, transaction_id, text)
+    return {**localised(shop, reply), "heard": text}
+
+
+@app.post("/api/transactions/{transaction_id}/customer-answer")
+def customer_answer(shop: Shop, transaction_id: int, body: Agreed):
+    """The customer tapped yes or no instead of speaking."""
+    return localised(shop, agreement.answer(shop, transaction_id, body.agreed, "Tapped the button"))
 
 
 @app.post("/api/speak")

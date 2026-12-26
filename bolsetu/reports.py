@@ -1,10 +1,10 @@
 """Week, month and year reports. Every number is added up from the shop's own entries."""
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .ledger import customers, cost_label, has_sample, inr, num, products
-from .models import IST, Business, Product, Transaction, TransactionItem
+from .models import IST, Business, Customer, CustomerAnswer, Product, Transaction, TransactionItem
 
 MEASURES = ("cash_sales", "credit_sales", "repayments", "purchases", "expenses", "profit",
             "sales_without_cost")
@@ -105,6 +105,14 @@ def report(db, shop_id, period, offset=0, now=None):
             else:
                 p["profit"] += t.amount - item.quantity * (item.unit_cost or 0)
 
+    credit = dict(db.execute(
+        select(CustomerAnswer.answer, func.sum(Transaction.amount))
+        .join(Transaction, Transaction.id == CustomerAnswer.transaction_id)
+        .where(Transaction.business_id == shop_id, Transaction.type == "credit_sale",
+               Transaction.status == "posted", CustomerAnswer.answer.is_not(None),
+               Transaction.created_at >= _utc(start), Transaction.created_at < _utc(end))
+        .group_by(CustomerAnswer.answer)).all())
+
     # A period still running is compared with the same part of the one before it.
     before_start, before_end = span(period, offset - 1, now.date())
     compare_until = _utc(before_end)
@@ -122,6 +130,7 @@ def report(db, shop_id, period, offset=0, now=None):
     return {
         "period": period, "offset": offset, "start": start.isoformat(),
         "end": (end - timedelta(days=1)).isoformat(), "entries": entries,
+        "credit_agreed": int(credit.get("agreed") or 0),
         "totals": total, "previous": _finish(before),
         "buckets": [{"start": day.isoformat(), **_finish(b)} for day, b in buckets.items()],
         "products": sorted(by_product.values(), key=lambda p: -p["sales"]),
@@ -135,6 +144,16 @@ def report(db, shop_id, period, offset=0, now=None):
 def _tips(db, shop_id, sold, total, now):
     """A few things worth acting on. Each is a plain calculation, not a model's opinion."""
     tips = []
+    disputed = db.execute(
+        select(Transaction, Customer).join(Customer, Customer.id == Transaction.customer_id)
+        .join(CustomerAnswer, CustomerAnswer.transaction_id == Transaction.id)
+        .where(Transaction.business_id == shop_id, Transaction.status == "posted",
+               CustomerAnswer.answer == "disputed").order_by(Transaction.id.desc())).first()
+    if disputed:
+        t, c = disputed
+        tips.append({
+            "say": f"{c.name_hi} एंट्री {t.number}, {inr(t.amount)}, से सहमत नहीं हैं। उनसे बात कीजिए।",
+            "say_en": f"{c.name} does not agree with entry {t.number}, {inr(t.amount)}. Talk to them."})
     end = now.astimezone(timezone.utc).replace(tzinfo=None)
     recent = {}
     for t, item, _ in _rows(db, shop_id, end - timedelta(days=28), end):

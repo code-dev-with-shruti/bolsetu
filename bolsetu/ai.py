@@ -51,8 +51,9 @@ def _spend(kind, call, *args):
     return result
 
 
-def transcribe(audio, filename, content_type, seconds, keyterms):
-    return _spend("speech_to_text", sarvam.transcribe, audio, filename, content_type, seconds, keyterms)
+def transcribe(audio, filename, content_type, seconds, keyterms, language="unknown"):
+    return _spend("speech_to_text", sarvam.transcribe, audio, filename, content_type, seconds, keyterms,
+                  language)
 
 
 def understand(text, question, customers, products):

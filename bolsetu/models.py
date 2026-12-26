@@ -114,6 +114,18 @@ class InventoryMovement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
+class CustomerAnswer(Base):
+    """The customer's own yes or no to an entry, asked in the customer's language."""
+    __tablename__ = "customer_answers"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id"), unique=True)
+    language: Mapped[str] = mapped_column(String(10))
+    asked: Mapped[str] = mapped_column(Text)  # The sentence the customer heard.
+    answer: Mapped[str | None] = mapped_column(String(10))  # agreed, disputed, or empty while waiting
+    heard: Mapped[str | None] = mapped_column(Text)  # The customer's words, or how they answered.
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class ConversationSession(Base):
     """One browser. The cookie holds a random token and only its hash is stored."""
     __tablename__ = "conversation_sessions"

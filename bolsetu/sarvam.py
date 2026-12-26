@@ -30,10 +30,10 @@ def client():
     return SarvamAI(api_subscription_key=config.SARVAM_API_KEY, timeout=30)
 
 
-def transcribe(audio, filename, content_type, seconds, keyterms):
+def transcribe(audio, filename, content_type, seconds, keyterms, language="unknown"):
     result = client().speech_to_text.transcribe(
         file=(filename, audio, content_type), model=STT_MODEL, mode="codemix",
-        language_code="unknown", keyterms=keyterms)
+        language_code=language, keyterms=keyterms)
     return result.transcript.strip(), seconds * STT_PER_SECOND
 
 

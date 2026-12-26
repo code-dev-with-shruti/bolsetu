@@ -3,6 +3,10 @@
 A shopkeeper speaks, and the khata writes itself. BolSetu hears an everyday sentence such as
 "Ramesh ne 500 ka udhaar liya", reads the entry back in Hindi, and saves it only after a yes, spoken or tapped.
 
+**Two people, two languages, one khata.** A paper khata holds only the shopkeeper's word. BolSetu then
+turns to the customer, says the same entry in the customer's own language, and hears their yes or no.
+A shopkeeper who speaks Hindi and a customer who speaks Tamil can agree on ₹500 at the counter.
+
 ## Run it
 
 You need Python 3.10 or newer, Chrome, and a Sarvam API key from https://dashboard.sarvam.ai.
@@ -72,7 +76,21 @@ rejected. The rest is ordinary code:
 | `bolsetu/reports.py` | Week, month and year reports, profit and tips. |
 | `bolsetu/ai.py` | Daily limit, spend log, saved speech and translations, around every Sarvam call. |
 | `bolsetu/sarvam.py` | The four Sarvam calls. |
+| `bolsetu/agreement.py` | Asks the customer, in their language. |
 | `bolsetu/models.py` | Database tables. |
+
+## The customer agrees too
+
+After an udhaar or a repayment is saved, choose the customer's language and tap "Ask the customer".
+The entry and the new total are spoken in that language, and the customer answers by voice or button.
+
+- A clear yes marks the entry "both agreed". The audit log keeps the sentence they heard and their answer.
+- A no changes no money. It marks the entry, and the dashboard reminds the shopkeeper to talk to them.
+- Anything else, or a yes with a different amount, is asked again. No model decides whether someone agreed.
+- An entry can be asked about later, from the speaker button beside it.
+
+The customer uses the shopkeeper's phone, so BolSetu knows what was answered, not who answered. It
+is a shared record that prevents quarrels, not legal proof of a debt.
 
 ## Dashboard
 
@@ -116,6 +134,7 @@ What keeps the khata right:
 - Kya khatam ho raha hai?
 - Dukaan ka kiraya 5000 diya
 - Is mahine kitna munafa hua?
+- Ramesh ne 500 ka udhaar liya, "haan", then ask Ramesh in Tamil
 - Pichli entry hatao
 
 ## Tests

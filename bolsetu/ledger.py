@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import case, delete, func, select
 
-from .models import (IST, AuditLog, Business, ConversationSession, Customer, InventoryMovement,
+from .models import (IST, AuditLog, Business, ConversationSession, Customer, CustomerAnswer, InventoryMovement,
                      Message, PendingAction, Product, Transaction, TransactionItem, User)
 
 UNIT_HI = {"kg": "किलो", "litre": "लीटर", "packet": "पैकेट", "piece": "पीस"}
@@ -83,7 +83,8 @@ def reset(db, shop_id, user_id):
     sessions = select(ConversationSession.id).where(ConversationSession.business_id == shop_id)
     for table in (PendingAction, Message):
         db.execute(delete(table).where(table.session_id.in_(sessions)))
-    db.execute(delete(TransactionItem).where(TransactionItem.transaction_id.in_(ids)))
+    for table in (TransactionItem, CustomerAnswer):
+        db.execute(delete(table).where(table.transaction_id.in_(ids)))
     for table in (AuditLog, InventoryMovement, Transaction, Customer, Product):
         db.execute(delete(table).where(table.business_id == shop_id))
     seed(db, shop_id, user_id)
@@ -106,7 +107,13 @@ def customers(db, shop_id, customer_id=None):
              .where(Customer.business_id == shop_id).group_by(Customer.id).order_by(Customer.id))
     if customer_id is not None:
         query = query.where(Customer.id == customer_id)
-    return [{"id": c.id, "name": c.name, "name_hi": c.name_hi, "balance": int(balance)}
+    # The language each customer was last asked in, so the shopkeeper picks it only once.
+    spoken = dict(db.execute(
+        select(Transaction.customer_id, CustomerAnswer.language)
+        .join(CustomerAnswer, CustomerAnswer.transaction_id == Transaction.id)
+        .where(Transaction.business_id == shop_id).order_by(CustomerAnswer.id)).all())
+    return [{"id": c.id, "name": c.name, "name_hi": c.name_hi, "balance": int(balance),
+             "language": spoken.get(c.id)}
             for c, balance in db.execute(query)]
 
 
@@ -165,7 +172,9 @@ def find_similar(rows, *names):
 
 def transactions(db, shop_id, limit=50, customer_id=None, type_=None, transaction_id=None,
                  posted_only=False):
-    query = (select(Transaction, Customer.name, Product.name, Product.unit, TransactionItem.quantity)
+    query = (select(Transaction, Customer.name, Product.name, Product.unit, TransactionItem.quantity,
+                    CustomerAnswer.answer)
+             .outerjoin(CustomerAnswer, CustomerAnswer.transaction_id == Transaction.id)
              .outerjoin(Customer, Customer.id == Transaction.customer_id)
              .outerjoin(TransactionItem, TransactionItem.transaction_id == Transaction.id)
              .outerjoin(Product, Product.id == TransactionItem.product_id)
@@ -183,8 +192,8 @@ def transactions(db, shop_id, limit=50, customer_id=None, type_=None, transactio
              "customer": customer_name, "product": product_name, "unit": unit, "quantity": quantity,
              "cost_category": t.cost_category, "cost": t.cost_category and cost_label(t)[1],
              "cost_hi": t.cost_category and cost_label(t)[0],
-             "created_at": local(t.created_at)}
-            for t, customer_name, product_name, unit, quantity in db.execute(query)]
+             "customer_answer": answer, "created_at": local(t.created_at)}
+            for t, customer_name, product_name, unit, quantity, answer in db.execute(query)]
 
 
 def cost_label(t):
