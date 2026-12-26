@@ -115,6 +115,17 @@
   .line b { font-size:21px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .line.undone { color:var(--soft); }  .line.undone b { font-size:16px; }
   .hear { background:var(--gold-pale); border-radius:10px; padding:4px 14px; margin-top:6px; font-weight:600; font-size:16px; display:flex; align-items:center; gap:8px; } .hear svg { width:20px; height:20px; flex:none; }
+  .line .said { color:var(--ink); overflow-wrap:anywhere; }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; } .acts .quiet { background:var(--wash); color:var(--red-dark); }
+  #addStock { margin:10px 14px 10px 68px; }
+  dialog { width:min(460px, calc(100vw - 28px)); border:0; border-radius:18px; padding:0; color:var(--ink); box-shadow:0 24px 70px #2a151866; }
+  dialog::backdrop { background:#2a151899; }
+  #editForm { display:grid; gap:14px; padding:22px; } #editForm h2, #editForm p { margin:0; } #editForm p:empty { display:none; }
+  #editTitle { font-size:25px; } #editAbout { color:var(--soft); } #editError { color:var(--red); font-weight:600; }
+  #editForm label { display:grid; gap:4px; font-weight:600; } #editForm input, #editForm select, textarea { width:100%; font-weight:400; font-size:18px; }
+  #editForm textarea { font:inherit; font-weight:400; font-size:18px; padding:8px 12px; border:1.5px solid #b99a9f; border-radius:10px; resize:vertical; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .ends { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; } #editRemove { margin-right:auto; } #editRemove.sure { background:var(--red); color:#fff; } .ends .main-button { min-width:110px; }
   .line.changed { animation:mark 4s ease-out; }
   @keyframes mark { 0%, 60% { background:#ffe28c } 100% { background:transparent } }
   .empty { color:var(--soft); padding:14px 20px 14px 68px; }
@@ -215,8 +226,10 @@
   </section></div>
   <section class="book">
     <div class="owed"><span data-t="toReceive"></span><b id="owed"></b><span id="owedBy"></span></div>
-    <div class="pages"><button type="button" data-page="customers" aria-pressed="true" data-t="pageOwes"></button><button type="button" data-page="recent" aria-pressed="false" data-t="pageWritten"></button><button type="button" data-page="products" aria-pressed="false" data-t="pageLeft"></button></div>
-    <div class="paper" id="customers"></div><div class="paper" id="recent" hidden></div><div class="paper" id="products" hidden></div>
+    <div class="pages"><button type="button" data-page="customers" aria-pressed="true" data-t="pageOwes"></button><button type="button" data-page="recent" aria-pressed="false" data-t="pageWritten"></button><button type="button" data-page="stock" aria-pressed="false" data-t="pageLeft"></button></div>
+    <div class="paper" id="customers"></div><div class="paper" id="recent" hidden></div><div class="paper" id="stock" hidden>
+      <button type="button" class="main-button" id="addStock" data-t="addStock"></button>
+      <div id="products"></div></div>
   </section>
 </main>
 <main id="board" hidden>
@@ -242,6 +255,16 @@
     <div id="costStatus" role="status"></div><div class="scroll" id="costs"></div>
     <label class="check"><input type="checkbox" id="makes"><span data-t="makes"></span></label></section>
 </main>
+<dialog id="editor" aria-labelledby="editTitle"><form id="editForm">
+  <h2 id="editTitle"></h2><p id="editAbout"></p>
+  <label data-field="item"><span data-t="item"></span><select id="editItem"></select></label>
+  <label data-field="name"><span data-t="itemName"></span><input id="editName" maxlength="40"></label>
+  <label data-field="quantity"><span data-t="qty"></span><span class="pair"><input id="editQuantity" type="number" inputmode="decimal" min="0.001" max="100000" step="any"><select id="editUnit" data-label="unit"></select></span></label>
+  <label data-field="amount"><span id="editAmountLabel"></span><input id="editAmount" type="number" inputmode="numeric" min="1" max="1000000" step="1"></label>
+  <label data-field="note"><span data-t="note"></span><textarea id="editNote" rows="2" maxlength="200"></textarea></label>
+  <p id="editError" role="alert"></p>
+  <div class="ends"><button type="button" class="plain" id="editRemove" data-t="undoIt"></button><button type="button" class="plain" id="editCancel" data-t="close"></button><button class="main-button" data-t="save"></button></div>
+</form></dialog>
 <footer><button id="reset" type="button" data-t="reset"></button></footer>
 <script>
 const $ = id => document.getElementById(id);
@@ -253,13 +276,13 @@ const TEXT = {
   en: { name:"BolSetu", tagline:"Just speak. Your khata writes itself.", reset:"Reset demo data", khata:"Khata", board:"Earnings",
     hello:"Hello! What should I write down?", tap:"Please tap the mic and speak", listening:"Listening. Tap when you finish.",
     writing:"Writing it down…", saving:"Saving…", cancelling:"Cancelling…", mic:"Allow the microphone for this page, then tap again.",
-    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry",
+    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry", addStock:"+ Add stock", newItem:"A new item", itemName:"Name of the item", unit:"Unit", paidFor:"Total price paid ₹ (optional)", save:"Save", gotMoney:"Money received", howMuch:"How much? ₹", lessIsFine:"If they paid less, change the amount.", change:"Edit", note:"Comment", close:"Discard", surely:"Tap again to delete",
     none:"Nothing saved yet.", undone:"Undone", speaking:"Speaking with Sarvam Bulbul v4", noVoice:"No voice: ",
     week:"Week", month:"Month", year:"Year", profit:"Profit on goods", sales:"Sales", given:"Credit given", repaid:"Credit repaid",
     bought:"Goods bought", net:"Profit after costs", costs:"Costs", costsTitle:"Shop costs", costKind:"Kind of cost", costName:"For what? (optional)", costNameMust:"For what?", amount:"Amount ₹", add:"Add", total:"Total", noCosts:"No costs recorded in this period.",
     makes:"I make what I sell, such as tea or snacks. Count the full sale as earnings, and enter raw materials as costs.",
     bridge:c => `Now let ${c} agree too, in their own language.`, theirLanguage:"Customer's language", askThem:"Ask the customer",
-    theySpeak:c => `${c}, please tap the mic and say yes or no`, theySaid:"Customer said", skip:"Not now", undoIt:"Undo this entry", agreed:"Both agreed", disputed:"Customer disagrees", agreedShare:v => `${v} agreed by both`, before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
+    theySpeak:c => `${c}, please tap the mic and say yes or no`, theySaid:"Customer said", skip:"Not now", undoIt:"Delete entry", agreed:"Both agreed", disputed:"Customer disagrees", agreedShare:v => `${v} agreed by both`, before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
     beforePast:"vs the one before", read:"Read it to me", salesChart:"Sales", cash:"Cash", onCredit:"On credit",
     profitChart:"Profit on goods, and costs",
     creditChart:"Credit given and repaid", tips:"What to do next", noTips:"Tips appear once there are entries.", items:"What sold",
@@ -272,13 +295,13 @@ const TEXT = {
   hi: { name:"बोलसेतु", tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"कमाई और खर्च",
     hello:"नमस्ते जी! बताइए, क्या लिखना है?", tap:"कृपया माइक दबाकर बोलिए", listening:"जी, सुन रही हूँ। बात पूरी होने पर फिर दबाइए।",
     writing:"लिख रही हूँ…", saving:"सेव हो रहा है…", cancelling:"रद्द हो रहा है…", mic:"इस पेज को माइक की इजाज़त दीजिए, फिर दबाइए।",
-    send:"भेजें", type:"या यहाँ लिख दीजिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", toReceive:"आपको कुल लेने हैं", owedBy:n => `${n} ${n === 1 ? "ग्राहक" : "ग्राहकों"} से`, pageOwes:"किससे लेना है", pageWritten:"क्या लिखा गया", pageLeft:"सामान कितना बचा", owes:"इनसे लेने हैं", settled:"हिसाब साफ़ है", low:"कम बचा है, मँगवा लीजिए", number:"एंट्री",
+    send:"भेजें", type:"या यहाँ लिख दीजिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", toReceive:"आपको कुल लेने हैं", owedBy:n => `${n} ${n === 1 ? "ग्राहक" : "ग्राहकों"} से`, pageOwes:"किससे लेना है", pageWritten:"क्या लिखा गया", pageLeft:"सामान कितना बचा", owes:"इनसे लेने हैं", settled:"हिसाब साफ़ है", low:"कम बचा है, मँगवा लीजिए", number:"एंट्री", addStock:"+ सामान जोड़िए", newItem:"नया सामान", itemName:"सामान का नाम", unit:"माप", paidFor:"कुल कितने में खरीदा ₹ (ज़रूरी नहीं)", save:"सेव कीजिए", gotMoney:"पैसे मिले", howMuch:"कितने मिले? ₹", lessIsFine:"कम मिले हों तो रकम बदल दीजिए।", change:"बदलिए", note:"टिप्पणी", close:"रहने दीजिए", surely:"हटाने के लिए फिर दबाइए",
     none:"अभी कुछ नहीं लिखा।", undone:"हटाई गई", speaking:"Sarvam Bulbul v4 की आवाज़", noVoice:"आवाज़ नहीं आई: ",
     week:"हफ़्ता", month:"महीना", year:"साल", profit:"सामान पर मुनाफ़ा", sales:"बिक्री", given:"उधार दिया", repaid:"उधार वापस आया",
     bought:"सामान खरीदा", net:"खर्च के बाद मुनाफ़ा", costs:"खर्च", costsTitle:"दुकान का खर्च", costKind:"किस तरह का खर्च", costName:"किस चीज़ का? (ज़रूरी नहीं)", costNameMust:"किस चीज़ का?", amount:"रकम ₹", add:"जोड़ें", total:"कुल", noCosts:"इस समय में कोई खर्च नहीं लिखा।",
     makes:"मैं जो बेचता हूँ वह खुद बनाता हूँ, जैसे चाय या नाश्ता। पूरी बिक्री कमाई में गिनिए, और कच्चा माल खर्च में लिखूँगा।",
     bridge:c => `अब ${c} से भी, उनकी अपनी भाषा में, हाँ कहलवाइए।`, theirLanguage:"ग्राहक की भाषा", askThem:"ग्राहक से पूछिए",
-    theySpeak:c => `${c} जी, कृपया माइक दबाकर हाँ या नहीं बोलिए`, theySaid:"ग्राहक ने कहा", skip:"अभी नहीं", undoIt:"यह एंट्री हटा दीजिए", agreed:"दोनों की हाँ", disputed:"ग्राहक सहमत नहीं", agreedShare:v => `${v} पर दोनों की हाँ`, before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
+    theySpeak:c => `${c} जी, कृपया माइक दबाकर हाँ या नहीं बोलिए`, theySaid:"ग्राहक ने कहा", skip:"अभी नहीं", undoIt:"एंट्री हटाइए", agreed:"दोनों की हाँ", disputed:"ग्राहक सहमत नहीं", agreedShare:v => `${v} पर दोनों की हाँ`, before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
     beforePast:"उससे पहले से", read:"पढ़कर सुनाइए", salesChart:"बिक्री", cash:"नकद", onCredit:"उधार",
     profitChart:"सामान पर मुनाफ़ा और खर्च",
     creditChart:"उधार दिया और वापस आया", tips:"अब क्या करें", noTips:"एंट्री होने पर सुझाव यहाँ दिखेंगे।", items:"क्या बिका",
@@ -289,7 +312,7 @@ const TEXT = {
     units:{kg:"किलो", litre:"लीटर", packet:"पैकेट", piece:"पीस"},
     entry:{ credit_sale:(w, g) => `${w} ने उधार लिया${g ? ": " + g : ""}`, repayment:w => `${w} ने पैसे लौटाए`, sale:(w, g) => g ? `${g} बेचा` : "नकद बिक्री", add_stock:(w, g) => `सामान आया: ${g}`, expense:(w, g, c) => `दुकान का खर्च: ${c}` } },
 };
-let language = "hi-IN", languages = [], kinds = [], people = [], T = TEXT.hi, period = "month", offset = 0, shown;
+let language = "hi-IN", languages = [], kinds = [], people = [], goods = [], T = TEXT.hi, period = "month", offset = 0, shown;
 const hindi = () => T === TEXT.hi;
 const named = x => hindi() ? x.name_hi : x.name;
 let recorder, stopTimer, pendingId, saved, asking, amount, seen = {}, turn = 0;
@@ -315,6 +338,8 @@ function status(text, busy = false) { $("status").textContent = text; $("mic").d
 
 // Pictures, so that the khata can be followed without reading. An item is drawn by how it is sold.
 const SPEAKER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9q3 3 0 6M18.5 6.5q5.5 5.5 0 11"/></svg>`;
+const RUPEE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h11M7 10h11M11 5c7 0 7 9 0 9H7.5l7 6"/></svg>`;
+const PENCIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>`;
 const COLOURS = ["#1f5fa8", "#a81530", "#14713f", "#b85c00", "#6b3fa0", "#0f7480"];
 const SHAPES = {
   kg: c => `<path d="M9 11q9 3 18 0l4 18q-13 6-26 0z" fill="${c}"/><path d="M9 11q9-9 18 0-9 4-18 0z" fill="#fff" stroke="${c}" stroke-width="2"/><path d="M12 22h12" stroke="#fff" stroke-width="3"/>`,
@@ -360,23 +385,75 @@ function kindOf(type) {
 
 // Each row says one thing in plain words. notes: smaller lines below, as [words, style].
 function lines(id, rows) {
-  $(id).replaceChildren(...rows.map(({ key, icon, label, value, notes = [], undone, ask }) => {
+  $(id).replaceChildren(...rows.map(({ key, icon, label, value, notes = [], undone, acts = [] }) => {
     const row = el("div", "", "line" + (key in seen && seen[key] !== value ? " changed" : "") + (undone ? " undone" : ""));
     seen[key] = value;
     const words = el("div", label);
     words.append(...notes.filter(Boolean).map(([text, style]) => el("small", text, style)));
-    if (ask) {
-      const button = el("button", "", "hear");
+    const buttons = el("div", "", "acts");
+    for (const [text, action, icon, style = ""] of acts.filter(Boolean)) {
+      const button = el("button", "", "hear " + style);
       button.type = "button";
-      button.innerHTML = SPEAKER;
-      button.append(T.askThem);
-      button.onclick = ask;
-      words.append(button);
+      button.innerHTML = icon ?? "";
+      button.append(text);
+      button.onclick = action;
+      buttons.append(button);
     }
+    if (buttons.children.length) words.append(buttons);
     row.append(icon, words, el("b", value));
     return row;
   }));
   if (!rows.length) $(id).append(el("div", T.none, "empty"));
+}
+
+// One dialog for everything typed: money received, stock, and changes to an entry.
+let editing;  // { path, page, item }
+function openEditor({ title, about = "", fields, amountLabel = T.amount, path, page, amount, max, quantity, unit, note, remove }) {
+  editing = { path, page, fields };
+  $("editForm").reset();
+  $("editTitle").textContent = title;
+  $("editAbout").textContent = about;
+  $("editError").textContent = "";
+  $("editAmountLabel").textContent = amountLabel;
+  $("editAmount").value = amount ?? "";
+  $("editAmount").max = max ?? 1000000;
+  $("editAmount").required = !fields.includes("item") && fields.includes("amount");
+  $("editQuantity").value = quantity ?? "";
+  $("editQuantity").required = fields.includes("quantity");
+  $("editNote").value = note ?? "";
+  $("editUnit").replaceChildren(...Object.entries(T.units).map(([code, name]) => new Option(name, code)));
+  if (unit) $("editUnit").value = unit;
+  $("editItem").replaceChildren(...goods.map(p => new Option(named(p), p.id)), new Option(T.newItem, ""));
+  $("editRemove").hidden = !remove;
+  $("editRemove").textContent = T.undoIt;
+  $("editRemove").classList.remove("sure");
+  $("editRemove").onclick = async () => {  // The second tap is the yes.
+    if (!$("editRemove").classList.contains("sure")) {
+      $("editRemove").classList.add("sure");
+      return void ($("editRemove").textContent = T.surely);
+    }
+    $("editRemove").disabled = true;
+    try {
+      const asked = await (await api(remove, {})).json();
+      if (asked.status !== "confirm") throw new Error(asked.say);
+      $("editor").close();
+      await run(T.saving, "/api/actions/confirm", { id: asked.id });
+    } catch (e) { $("editError").textContent = e.message; }
+    $("editRemove").disabled = false;
+  };
+  chooseItem();
+  $("editor").showModal();
+}
+
+function chooseItem() {
+  const { fields } = editing, item = goods.find(p => String(p.id) === $("editItem").value);
+  const fresh = fields.includes("item") && !item;
+  document.querySelectorAll("[data-field]").forEach(f => {
+    f.hidden = f.dataset.field === "name" ? !fresh : f.dataset.field !== "note" && !fields.includes(f.dataset.field);
+  });
+  $("editName").required = fresh;
+  if (fields.includes("item") && item) $("editUnit").value = item.unit;
+  $("editUnit").disabled = !fresh;  // An item is always counted in the same unit.
 }
 
 function openPage(page) {
@@ -389,7 +466,7 @@ function openPage(page) {
 async function refresh() {
   const [s, talk] = await Promise.all(["/api/state", "/api/conversation"].map(async path => (await api(path)).json()));
   language = s.language; languages = s.languages;
-  kinds = s.costs; people = s.customers;
+  kinds = s.costs; people = s.customers; goods = s.products;
   translateScreen();
   showHistory(talk, s.recent);
   const nameOf = (rows, name) => named(rows.find(x => x.name === name) || { name, name_hi: name });
@@ -398,23 +475,28 @@ async function refresh() {
   $("owed").textContent = inr(owing.reduce((sum, c) => sum + c.balance, 0));
   $("owedBy").textContent = T.owedBy(owing.length);
   lines("customers", s.customers.map((c, i) => ({ key: "c" + c.id, icon: face(c, i), label: named(c), value: inr(c.balance),
-    order: c.balance, notes: [c.balance > 0 ? [T.owes] : [T.settled, "settled"]] })).sort((a, b) => b.order - a.order));
+    order: c.balance, notes: [c.balance > 0 ? [T.owes] : [T.settled, "settled"]],
+    acts: [c.balance > 0 && [T.gotMoney, () => openEditor({ title: T.gotMoney, about: `${named(c)}, ${inr(c.balance)}. ${T.lessIsFine}`, fields: ["amount"],
+      amountLabel: T.howMuch, amount: c.balance, max: c.balance, path: `/api/customers/${c.id}/paid`, page: "customers" }), RUPEE]] })).sort((a, b) => b.order - a.order));
   lines("products", s.products.map((p, i) => ({ key: "p" + p.id, icon: picture(p, i), label: named(p),
     value: measure(p.stock, p.unit), notes: [p.low && [T.low, "low"]] })));
   const when = new Intl.DateTimeFormat(hindi() ? "hi-IN" : "en-IN", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit" });
   lines("recent", s.recent.map(t => {
     const goods = t.product && `${nameOf(s.products, t.product)} ${measure(t.quantity, t.unit)}`;
     const undone = t.status === "undone";
-    return { key: "t" + t.id, icon: kindOf(t.type), undone,
-      label: T.entry[t.type](t.customer && nameOf(s.customers, t.customer), goods, hindi() ? t.cost_hi : t.cost),
+    const label = T.entry[t.type](t.customer && nameOf(s.customers, t.customer), goods, hindi() ? t.cost_hi : t.cost);
+    return { key: "t" + t.id, icon: kindOf(t.type), undone, label,
       value: t.amount ? inr(t.amount) : "",
-      notes: [[`${T.number} ${t.number}, ${when.format(new Date(t.created_at))}`], undone ? [T.undone, "disputed"] : t.customer_answer && [T[t.customer_answer], t.customer_answer]],
-      ask: t.customer && !undone && t.customer_answer !== "agreed" && (() => {
+      notes: [[`${T.number} ${t.number}, ${when.format(new Date(t.created_at))}`], undone ? [T.undone, "disputed"] : t.customer_answer && [T[t.customer_answer], t.customer_answer],
+        t.note && [`${T.note}: ${t.note}`, "said"]],
+      acts: undone ? [] : [t.customer && t.customer_answer !== "agreed" && [T.askThem, () => {
         offer(t);
         $("scene").scrollIntoView({ block: "nearest" });
         toEnd();
         $("theirs").focus();
-      }) };
+      }, SPEAKER], [T.change, () => openEditor({ title: T.change, about: label, page: "recent",
+        fields: [t.product && "quantity", t.amount && "amount"].filter(Boolean), quantity: t.quantity, unit: t.unit, amount: t.amount, note: t.note,
+        path: `/api/transactions/${t.id}/change`, remove: `/api/transactions/${t.id}/undo` }), PENCIL, "quiet"]] };
   }));
 }
 
@@ -512,7 +594,7 @@ function show(r) {
   pendingId = r.id;
   $("choice").hidden = r.status !== "confirm" && r.status !== "ask" && !asking;
   const t = r.transaction;
-  offer(r.status === "saved" && t.customer && t.status === "posted" ? t : null);
+  offer(r.status === "saved" && t.customer && t.status === "posted" && t.customer_answer !== "agreed" ? t : null);
   $("undoIt").hidden = r.status !== "disputed";
   $("undoIt").onclick = () => run(T.writing, `/api/transactions/${r.transaction_id}/undo`, {});
   speak(r.say, r.say_language);
@@ -548,7 +630,7 @@ async function run(label, path, body) {
     show(r);
     // Turn the khata to the page that just changed.
     if (["agreed", "disputed"].includes(r.status) || r.transaction?.status === "undone") openPage("recent");
-    else if (r.status === "saved") openPage({ credit_sale: "customers", repayment: "customers", expense: "recent" }[r.transaction.type] ?? "products");
+    else if (r.status === "saved") openPage({ credit_sale: "customers", repayment: "customers", expense: "recent" }[r.transaction.type] ?? "stock");
     await refresh();
     whoseTurn(["agreed", "disputed"].includes(r.status));
     // The slip shows the entry being talked about, not the total owed.
@@ -558,6 +640,7 @@ async function run(label, path, body) {
     scene(asking ? "ask" : r.status, amount);
     toEnd();
     $("scene").scrollIntoView({ block: "nearest" });
+    return r;
   } catch (e) {
     if (e.heard) { $("text").value = e.heard; typing(); }  // Heard but not understood: ready to send again.
     status(e.message);
@@ -590,6 +673,23 @@ $("mic").onclick = async () => {
   $("mic").classList.add("on");
   $("mic").setAttribute("aria-label", "Stop");
   status(T.listening);
+};
+$("addStock").onclick = () => openEditor({ title: T.addStock.replace("+ ", ""), fields: ["item", "quantity", "amount"], amountLabel: T.paidFor, path: "/api/stock", page: "stock" });
+$("editItem").onchange = chooseItem;
+$("editCancel").onclick = () => $("editor").close();
+$("editor").onclick = e => { if (e.target === $("editor")) $("editor").close(); };
+$("editForm").onsubmit = async e => {
+  e.preventDefault();
+  const button = e.submitter ?? $("editForm").querySelector(".main-button"), { path, page, fields } = editing, id = $("editItem").value;
+  const item = !fields.includes("item") ? {} : id ? { product_id: Number(id) } : { name: $("editName").value, unit: $("editUnit").value };
+  button.disabled = true;  // One press, one entry.
+  const r = await run(T.saving, path, { ...item, note: $("editNote").value.trim(),
+    ...(fields.includes("quantity") && { quantity: Number($("editQuantity").value) }),
+    ...(fields.includes("amount") && { amount: Number($("editAmount").value) || null }) });
+  button.disabled = false;
+  if (r?.status !== "saved") return void ($("editError").textContent = r ? r.say : $("status").textContent);
+  $("editor").close();
+  openPage(page);
 };
 const theyAnswer = agreed => run(T.saving, `/api/transactions/${asking.transaction_id}/customer-answer`, { agreed });
 $("yes").onclick = () => asking ? theyAnswer(true) : run(T.saving, "/api/actions/confirm", { id: pendingId });

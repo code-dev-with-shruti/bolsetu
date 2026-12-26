@@ -9,8 +9,9 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import case, delete, func, select
 
-from .models import (IST, AuditLog, Business, ConversationSession, Customer, CustomerAnswer, InventoryMovement,
-                     Message, PendingAction, Product, Transaction, TransactionItem, User)
+from .models import (IST, AuditLog, Business, ConversationSession, Customer, CustomerAnswer,
+                     InventoryMovement, Note, Message, PendingAction, Product, Transaction,
+                     TransactionItem, User)
 
 UNIT_HI = {"kg": "किलो", "litre": "लीटर", "packet": "पैकेट", "piece": "पीस"}
 MAX_AMOUNT = 1_000_000
@@ -83,7 +84,7 @@ def reset(db, shop_id, user_id):
     sessions = select(ConversationSession.id).where(ConversationSession.business_id == shop_id)
     for table in (PendingAction, Message):
         db.execute(delete(table).where(table.session_id.in_(sessions)))
-    for table in (TransactionItem, CustomerAnswer):
+    for table in (TransactionItem, CustomerAnswer, Note):
         db.execute(delete(table).where(table.transaction_id.in_(ids)))
     for table in (AuditLog, InventoryMovement, Transaction, Customer, Product):
         db.execute(delete(table).where(table.business_id == shop_id))
@@ -173,7 +174,8 @@ def find_similar(rows, *names):
 def transactions(db, shop_id, limit=50, customer_id=None, type_=None, transaction_id=None,
                  posted_only=False):
     query = (select(Transaction, Customer.name, Product.name, Product.unit, TransactionItem.quantity,
-                    CustomerAnswer.answer)
+                    CustomerAnswer.answer, Note.text)
+             .outerjoin(Note, Note.transaction_id == Transaction.id)
              .outerjoin(CustomerAnswer, CustomerAnswer.transaction_id == Transaction.id)
              .outerjoin(Customer, Customer.id == Transaction.customer_id)
              .outerjoin(TransactionItem, TransactionItem.transaction_id == Transaction.id)
@@ -192,8 +194,8 @@ def transactions(db, shop_id, limit=50, customer_id=None, type_=None, transactio
              "customer": customer_name, "product": product_name, "unit": unit, "quantity": quantity,
              "cost_category": t.cost_category, "cost": t.cost_category and cost_label(t)[1],
              "cost_hi": t.cost_category and cost_label(t)[0],
-             "customer_answer": answer, "created_at": local(t.created_at)}
-            for t, customer_name, product_name, unit, quantity, answer in db.execute(query)]
+             "customer_answer": answer, "note": note, "created_at": local(t.created_at)}
+            for t, customer_name, product_name, unit, quantity, answer, note in db.execute(query)]
 
 
 def cost_label(t):
@@ -301,6 +303,33 @@ def post(db, shop_id, user_id, action, heard):
     _log(db, t, user_id, action["type"], heard, before,
          _snapshot(db, shop_id, customer_id, product_id))
     return t
+
+
+def correct(db, shop_id, user_id, transaction_id, amount, quantity):
+    """Change a saved entry: undo it and write it again, so the audit log keeps both."""
+    lock(db, shop_id)
+    old = _posted(db, shop_id, transaction_id)
+    item = db.scalar(select(TransactionItem).where(TransactionItem.transaction_id == old.id))
+    action = {"type": old.type, "customer_id": old.customer_id, "amount": amount or old.amount,
+              "product_id": item and item.product_id, "quantity": item and (quantity or item.quantity),
+              "cost_category": old.cost_category, "cost_name": old.cost_name, "cost_name_hi": old.cost_name_hi}
+    if action["amount"] == old.amount and action["quantity"] == (item and item.quantity):
+        return old
+    words = f"Corrected entry {old.number}"
+    post(db, shop_id, user_id, {"type": "undo", "transaction_id": old.id}, words)
+    new = post(db, shop_id, user_id, action, words)
+    new.created_at = old.created_at
+    db.flush()
+    return new
+
+
+def set_note(db, transaction_id, text):
+    note = db.get(Note, transaction_id)
+    if note:
+        note.text = text
+    elif text:
+        db.add(Note(transaction_id=transaction_id, text=text))
+    db.flush()
 
 
 def _create(db, shop_id, table, existing, fields):

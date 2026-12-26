@@ -92,6 +92,13 @@ The entry and the new total are spoken in that language, and the customer answer
 The customer uses the shopkeeper's phone, so BolSetu knows what was answered, not who answered. It
 is a shared record that prevents quarrels, not legal proof of a debt.
 
+## Typing instead of speaking
+
+Stock, money received and corrections can also be typed in a dialog, with a comment on each entry.
+An edit undoes the old entry and writes a new one, so the audit log keeps both. If the customer had
+agreed to the old amount, the new one has to be agreed again. Deleting takes two taps and keeps the
+entry on the page, marked as removed.
+
 ## Dashboard
 
 Sales, profit, credit given and repaid, and goods bought, by week, month or year, each compared with

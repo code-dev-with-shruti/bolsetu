@@ -308,6 +308,63 @@ def confirm(shop, id_):
         return refused(exc)
 
 
+def paid(shop, customer_id, amount, note=None):
+    """Money from a customer, typed on the khata. Returns what was written, and the reply."""
+    with session() as db:
+        c = ledger.customer(db, shop.business_id, customer_id)
+    if not c:
+        return None, reply("refused", "यह ग्राहक नहीं मिला।", "That customer was not found.")
+    return ((f"{c['name_hi']} से {inr(amount)} मिले", f"{c['name']} paid {inr(amount)}"),
+            typed(shop, {"type": "repayment", "customer_id": customer_id, "amount": amount}, note))
+
+
+def stock_in(shop, quantity, amount=None, product_id=None, name=None, unit=None, note=None):
+    """Goods typed on the khata: more of an item, or a new one."""
+    with session() as db:
+        products = ledger.products(db, shop.business_id)
+    p = next((x for x in products if x["id"] == product_id), None) if product_id else ledger.find(products, name)
+    if product_id and not p:
+        return None, reply("refused", "यह सामान नहीं मिला।", "That item was not found.")
+    if p and unit and unit != p["unit"]:
+        return None, reply("refused", f"{p['name_hi']} पहले से {p['unit_hi']} में लिखा है। उसी में लिखिए।",
+                           f"{p['name']} is already kept in {p['unit']}. Please use that.")
+    action = {"type": "add_stock", "quantity": quantity, "amount": amount, "product_id": p and p["id"]}
+    if not p:
+        action["new_product"] = p = {**names(name, None), "unit": unit}
+    price = f", {inr(amount)}" if amount else ""
+    return ((f"{num(quantity)} {UNIT_HI[p['unit']]} {p['name_hi']} आया{price}",
+             f"{num(quantity)} {p['unit']} of {p['name']} came in{price}"), typed(shop, action, note))
+
+
+def change(shop, transaction_id, amount=None, quantity=None, note=None):
+    """An entry edited on the khata."""
+    reply_ = typed(shop, {"type": "correct", "transaction_id": transaction_id,
+                          "amount": amount, "quantity": quantity}, note)
+    if reply_["status"] != "saved":
+        return None, reply_
+    number = reply_["transaction"]["number"]
+    return (f"एंट्री {number} बदली", f"Changed entry {number}"), reply_
+
+
+def typed(shop, action, note=None):
+    """Save an entry from a form. Pressing Save is the yes, and it replaces any entry still waiting."""
+    try:
+        with session() as db:
+            if action["type"] == "correct":
+                t = ledger.correct(db, shop.business_id, shop.user_id, action["transaction_id"],
+                                   action["amount"], action["quantity"])
+            else:
+                t = ledger.post(db, shop.business_id, shop.user_id, action, "Typed on the khata")
+            if note is not None:
+                ledger.set_note(db, t.id, note)
+            db.execute(update(PendingAction).where(
+                PendingAction.session_id == shop.id, PendingAction.status == "pending").values(status="cancelled"))
+            db.get(ConversationSession, shop.id).open_question = None
+            return receipt(db, shop.business_id, t, action)
+    except RecordError as exc:
+        return refused(exc)
+
+
 def receipt(db, shop_id, t, action):
     """What to say after saving, using the balance and stock now in the database."""
     line = ledger.transactions(db, shop_id, transaction_id=t.id)[0]

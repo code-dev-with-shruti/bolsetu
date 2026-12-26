@@ -9,7 +9,7 @@ import httpx
 from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 
@@ -45,6 +45,35 @@ class Cost(BaseModel):
     name: Optional[str] = Field(default=None, max_length=40)
     amount: int = Field(gt=0, le=ledger.MAX_AMOUNT)
     day: Optional[date] = None
+
+
+class Noted(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    note: Optional[str] = Field(default=None, max_length=200)
+
+
+class Paid(Noted):
+    amount: int = Field(gt=0, le=ledger.MAX_AMOUNT)
+
+
+class Change(Noted):
+    amount: Optional[int] = Field(default=None, gt=0, le=ledger.MAX_AMOUNT)
+    quantity: Optional[float] = Field(default=None, ge=0.001, le=ledger.MAX_QUANTITY, allow_inf_nan=False)
+
+
+class StockIn(Noted):
+    """More of an item in the list, or a new item with its name and unit."""
+    product_id: Optional[int] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    unit: Optional[Literal["kg", "litre", "packet", "piece"]] = None
+    quantity: float = Field(ge=0.001, le=ledger.MAX_QUANTITY, allow_inf_nan=False)
+    amount: Optional[int] = Field(default=None, gt=0, le=ledger.MAX_AMOUNT)
+
+    @model_validator(mode="after")
+    def one_item(self):
+        if not self.product_id and not (self.name and self.unit):
+            raise ValueError("Choose an item, or give the new item's name and unit.")
+        return self
 
 
 class Agreed(BaseModel):
@@ -292,6 +321,28 @@ def transactions(shop: Shop, customer_id: Optional[int] = None,
 def undo(shop: Shop, transaction_id: int):
     """Asks for a yes, like any other change. Nothing is undone until it is confirmed."""
     return remember(shop, None, localised(shop, assistant.undo(shop, transaction_id)))
+
+
+def written(shop, said, reply):
+    """Show a typed entry in the conversation, beside the spoken ones."""
+    said = said and said[0 if language_of(shop) == "hi-IN" else 1]
+    return {**remember(shop, said, localised(shop, reply)), "heard": said or ""}
+
+
+@app.post("/api/customers/{customer_id}/paid")
+def customer_paid(shop: Shop, customer_id: int, body: Paid):
+    return written(shop, *assistant.paid(shop, customer_id, **body.model_dump()))
+
+
+@app.post("/api/transactions/{transaction_id}/change")
+def change_entry(shop: Shop, transaction_id: int, body: Change):
+    """The old entry is undone, not overwritten, and the customer can be asked again."""
+    return written(shop, *assistant.change(shop, transaction_id, **body.model_dump()))
+
+
+@app.post("/api/stock")
+def add_stock(shop: Shop, body: StockIn):
+    return written(shop, *assistant.stock_in(shop, **body.model_dump()))
 
 
 @app.post("/api/costs")

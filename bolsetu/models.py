@@ -114,6 +114,13 @@ class InventoryMovement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
+class Note(Base):
+    """The shopkeeper's own comment on an entry."""
+    __tablename__ = "notes"
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id"), primary_key=True)
+    text: Mapped[str] = mapped_column(String(200))
+
+
 class CustomerAnswer(Base):
     """The customer's own yes or no to an entry, asked in the customer's language."""
     __tablename__ = "customer_answers"
