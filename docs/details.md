@@ -70,15 +70,15 @@ Shop records are never kept in git. With no setup, they go to a file in your hom
 `BolSetu/shop.db`. To use your own PostgreSQL database instead:
 
 1. Install PostgreSQL from https://www.postgresql.org/download/windows/ and keep the password you choose.
-2. Run `.venv\Scripts\python -m tools.setup_database` and type that password when it asks.
+2. In the `backend` folder, run `..\.venv\Scripts\python -m tools.setup_database` and type that password when it asks.
 
 This creates a database called `bolsetu`, its tables and its own user, and writes the connection to
 `.env`, which git ignores. Open pgAdmin, which comes with PostgreSQL, to look at the tables.
 
 ## Tests
 
-    .venv\Scripts\pip install -r requirements-dev.txt
-    .venv\Scripts\python -m pytest
+    .venv\Scripts\pip install -r backend/requirements-dev.txt
+    .venv\Scripts\python -m pytest backend
 
-The tests never contact Sarvam. `python -m tools.evaluate` scores 53 phrases against the real model,
+The tests never contact Sarvam. In the `backend` folder, `python -m tools.evaluate` scores 53 phrases against the real model,
 and `python -m tools.evaluate --voices` says one sentence in every language. Both show the cost and ask first.

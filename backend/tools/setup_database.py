@@ -1,4 +1,4 @@
-"""Create your own PostgreSQL database for BolSetu: python -m tools.setup_database
+"""Create your own PostgreSQL database for BolSetu. In the backend folder: python -m tools.setup_database
 
 Install PostgreSQL first and keep the password you choose for it. This makes a database called
 bolsetu with its own user, creates the tables, and writes the connection to your .env file, which
@@ -14,7 +14,7 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 
-ENV = Path(__file__).resolve().parent.parent / ".env"
+ENV = Path(__file__).resolve().parents[2] / ".env"
 NAME = "bolsetu"
 
 
@@ -65,7 +65,7 @@ def main():
         tables = [row[0] for row in connection.execute(
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")]
     print(f"Ready. Database {NAME} has {len(tables)} tables: {', '.join(tables)}.")
-    print("Start the app with: python app.py")
+    print("Start the app from the main folder with: python backend/app.py")
 
 
 if __name__ == "__main__":

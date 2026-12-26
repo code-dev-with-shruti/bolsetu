@@ -46,5 +46,5 @@ def test_a_question_survives_a_restart(phone):
             "print(len(c.get('/api/conversation').json()['messages'])); "
             "print(c.post('/api/assistant/message', json={'text': 'udhaar chukaya'}).json()['say_en'])")
     done = subprocess.run([sys.executable, "-W", "ignore", "-c", code, phone.cookies["bolsetu_session"]],
-                          capture_output=True, text=True, cwd=config.ROOT, env=os.environ)
+                          capture_output=True, text=True, cwd=config.BACKEND, env=os.environ)
     assert done.stdout.splitlines() == ["2", "Record ₹500 repaid by Ramesh?"], done.stderr

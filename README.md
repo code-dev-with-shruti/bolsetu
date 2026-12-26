@@ -57,19 +57,19 @@ Windows (PowerShell or Command Prompt):
     git clone https://github.com/code-dev-with-shruti/bolsetu.git
     cd bolsetu
     py -m venv .venv
-    .venv\Scripts\pip install -r requirements.txt
+    .venv\Scripts\pip install -r backend/requirements.txt
     copy .env.example .env
     notepad .env
-    .venv\Scripts\python app.py
+    .venv\Scripts\python backend/app.py
 
 Paste your key after `SARVAM_API_KEY=` and save the file before the last step.
 
 Mac or Linux:
 
     python3 -m venv .venv
-    .venv/bin/pip install -r requirements.txt
+    .venv/bin/pip install -r backend/requirements.txt
     cp .env.example .env        # then paste your key into .env
-    .venv/bin/python app.py
+    .venv/bin/python backend/app.py
 
 Open http://localhost:8000 in Chrome and allow the microphone.
 
@@ -85,13 +85,26 @@ No key? Put `BOLSETU_MODE=practice` in `.env` and type instead of speaking.
 
 ## What is in this repo
 
-| Folder | What is inside |
-| --- | --- |
-| `bolsetu/` | The app: `api.py` (web API), `graph.py` (LangGraph conversation), `agreement.py` (asking the customer), `ledger.py` (khata rules), `reports.py` (dashboard), `sarvam.py` (the four Sarvam calls) |
-| `static/` | The screen, in one HTML page |
-| `tests/` | Tests that never contact Sarvam |
-| `tools/` | Set up PostgreSQL, and score BolSetu on 53 phrases |
-| `docs/` | The video and [how it works in detail](docs/details.md) |
+```
+backend/
+  app.py            starts BolSetu
+  bolsetu/
+    api.py          web API, listed at /docs
+    graph.py        the conversation, as a LangGraph graph
+    assistant.py    what each step of the conversation does
+    agreement.py    asks the customer, in their language
+    ledger.py       khata rules, and the only code that writes records
+    reports.py      week, month and year reports
+    sarvam.py       the four Sarvam calls
+  tests/            never contact Sarvam
+  tools/            set up PostgreSQL, score BolSetu on 53 phrases
+frontend/
+  index.html        the page
+  css/  js/  fonts/
+docs/               the video, and how it works in detail
+```
+
+Read more in [how BolSetu works, in detail](docs/details.md).
 
 ## Current limits
 

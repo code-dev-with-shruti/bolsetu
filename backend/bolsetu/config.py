@@ -5,7 +5,8 @@ from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parent.parent
+BACKEND = Path(__file__).resolve().parent.parent
+ROOT = BACKEND.parent
 load_dotenv(ROOT / ".env")
 
 SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()

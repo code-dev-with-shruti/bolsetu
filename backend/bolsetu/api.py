@@ -1,6 +1,7 @@
 """The web API."""
 import hashlib
 import logging
+import mimetypes
 import secrets
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal, Optional
@@ -432,9 +433,23 @@ def health():
     return {"ok": True}
 
 
+FRONTEND = config.ROOT / "frontend"
+CHECK_FIRST = {"Cache-Control": "no-cache"}  # An update to the screen shows at once.
+# Windows can list the wrong type for these, and browsers then ignore the file.
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("text/javascript", ".js")
+
+
 @app.get("/")
 def index():
-    return FileResponse(config.ROOT / "static" / "index.html")
+    return FileResponse(FRONTEND / "index.html", headers=CHECK_FIRST)
 
 
-app.mount("/static", StaticFiles(directory=config.ROOT / "static"))
+class Screen(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(CHECK_FIRST)
+        return response
+
+
+app.mount("/static", Screen(directory=FRONTEND))
