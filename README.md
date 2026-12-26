@@ -40,10 +40,12 @@ Open http://localhost:8000 in Chrome and allow the microphone.
 - Ramesh ne 500 rupaye ka udhaar liya
 - Ramesh ne 500 diye (it asks what the money was for)
 - 20 kilo chawal aaya hai
+- 5 kilo gud stock mein daalo (a new item is added to the list)
 - 5 kilo chawal becha
 - Sunita ka kitna udhaar hai?
 
 ## Current limits
 
-This is a hackathon prototype with demo data: three customers, four products, one shop, no login.
+This is a hackathon prototype with demo data: three customers, one shop, no login.
+New items can be added by voice. New customers cannot yet.
 Spoken replies are in Hindi. Recordings go to Sarvam for transcription and are not stored by the app.

@@ -113,6 +113,14 @@ def respond(db, req, text):
         return reply("confirm", hi, en, id=store.propose(db, action), action=action)
 
     # What is left is about a product.
+    is_new = False
+    if not p and req.intent == "add_stock" and (req.new_item or req.new_item_hi):
+        p = store.find_product(db, req.new_item, req.new_item_hi)
+        if not p:
+            is_new, p = True, new_product(req)
+            if not p["unit"]:
+                return ask(text, f"{p['name_hi']} कितना है? किलो, लीटर, पैकेट या पीस में बताइए।",
+                           f"How much {p['name']}? Say it in kg, litres, packets or pieces.")
     if not p:
         return ask(text, "कौन सा सामान? यह स्टॉक में नहीं मिला।",
                    "Which product? I could not find it in stock.")
@@ -124,28 +132,48 @@ def respond(db, req, text):
 
     qty_hi = f"{num(req.quantity)} {p['unit_hi']} {p['name_hi']}"
     qty_en = f"{num(req.quantity)} {p['unit']} of {p['name']}"
-    action = dict(type=req.intent, customer_id=None, product_id=p["id"], quantity=req.quantity,
+    action = dict(type=req.intent, customer_id=None, product_id=p.get("id"), quantity=req.quantity,
                   amount=None)
     if req.intent == "add_stock":
         hi, en = f"स्टॉक में {qty_hi} जोड़ दूँ?", f"Add {qty_en} to stock?"
+        if is_new:
+            action["new_product"] = p
+            hi, en = f"{p['name_hi']} नया सामान है। {hi}", f"{p['name']} is a new item. {en}"
     else:
+        if not req.amount and p["price"] is None:
+            return ask(text, f"{qty_hi} कितने रुपये में बेचा?", f"How much did {qty_en} sell for?")
         action["amount"] = req.amount or round(req.quantity * p["price"])
         hi = f"{qty_hi} की बिक्री, {inr(action['amount'])}, लिख दूँ?"
         en = f"Record a sale of {qty_en} for {inr(action['amount'])}?"
     return reply("confirm", hi, en, id=store.propose(db, action), action=action)
 
 
+UNITS = {
+    "kg": ("किलो", {"kg", "kgs", "kilo", "kilos", "kilogram", "kilograms"}),
+    "litre": ("लीटर", {"l", "litre", "litres", "liter", "liters"}),
+    "packet": ("पैकेट", {"packet", "packets", "pkt", "pack", "packs"}),
+    "piece": ("पीस", {"piece", "pieces", "pc", "pcs"}),
+}
+
+
 def units(p):
-    spoken = {"kg": {"kg", "kgs", "kilo", "kilos", "kilogram", "kilograms"},
-              "litre": {"l", "litre", "litres", "liter", "liters"}}
-    return spoken[p["unit"]] | {p["unit_hi"]}
+    return UNITS[p["unit"]][1] | {p["unit_hi"]}
+
+
+def new_product(req):
+    """An item the shop has not stocked before. unit is None if it was not said."""
+    spoken = (req.unit or "").strip().lower()
+    unit = next((u for u, (hi, words) in UNITS.items() if spoken in words | {hi}), None)
+    name = (req.new_item or req.new_item_hi).strip()
+    return {"name": name[:1].upper() + name[1:], "name_hi": (req.new_item_hi or name).strip(),
+            "unit": unit, "unit_hi": UNITS[unit][0] if unit else None}
 
 
 @app.post("/api/voice")
 def voice(audio: UploadFile = File()):
     data = audio.file.read()
     with store.connect() as db:
-        names = [x["name_hi"] for x in store.customers(db) + store.products(db)]
+        names = [x["name_hi"] for x in store.customers(db) + store.products(db)][:50]
     text = sarvam.transcribe(data, audio.filename, audio.content_type, names)
     if not text:
         return reply("answer", "आवाज़ नहीं आई, फिर से बोलिए।", "I could not hear you. Please try again.",

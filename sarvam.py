@@ -5,7 +5,7 @@ import os
 from functools import lru_cache
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sarvamai import SarvamAI
 
 STT_MODEL = "saaras:v4"
@@ -16,12 +16,15 @@ TTS_SPEAKER = "aparna_hi_customer"
 
 class Request(BaseModel):
     """What the language model may return. Anything else is rejected."""
+    model_config = ConfigDict(str_strip_whitespace=True)
     intent: Literal["add_stock", "sale", "credit_sale", "repayment", "check_stock",
                     "check_balance", "daily_summary", "unclear_payment", "unsupported"]
     customer_id: Optional[int] = None
     product_id: Optional[int] = None
     quantity: Optional[float] = Field(default=None, gt=0)
     unit: Optional[str] = None
+    new_item: Optional[str] = Field(default=None, max_length=40)
+    new_item_hi: Optional[str] = Field(default=None, max_length=40)
     amount: Optional[int] = Field(default=None, gt=0)
 
 
@@ -33,16 +36,20 @@ RESPONSE_SCHEMA = {
         "product_id": {"type": ["integer", "null"]},
         "quantity": {"type": ["number", "null"]},
         "unit": {"type": ["string", "null"]},
+        "new_item": {"type": ["string", "null"]},
+        "new_item_hi": {"type": ["string", "null"]},
         "amount": {"type": ["integer", "null"]},
     },
-    "required": ["intent", "customer_id", "product_id", "quantity", "unit", "amount"],
+    "required": ["intent", "customer_id", "product_id", "quantity", "unit", "new_item",
+                 "new_item_hi", "amount"],
     "additionalProperties": False,
 }
 
 PROMPT = """You turn what an Indian shopkeeper says (Hindi, English or mixed) into one JSON object.
 
 Intents:
-- add_stock: goods arrived. Needs product_id, quantity, unit.
+- add_stock: goods arrived, or the shopkeeper asks to write, put or add an item in stock
+  (stock mein likho, daalo, jodo, add karo). Needs quantity, unit, and product_id or a new item.
 - sale: goods sold for cash. Needs product_id, quantity, unit. amount only if spoken.
 - credit_sale: a customer took goods on credit (udhaar). Needs customer_id, amount.
 - repayment: a customer paid back credit (udhaar chukaya, wapas kiya, jama kiya). Needs customer_id, amount.
@@ -55,6 +62,10 @@ Intents:
 
 Rules:
 - Use only ids from the lists. If a name is not in the lists, use null. Never pick a similar one.
+- add_stock only: if the item is not in Products, set product_id to null, new_item to its common
+  name in English letters and new_item_hi to its name in Devanagari, for example "Gud" and "गुड़".
+  Its unit is kg, litre, piece or packet. Convert grams and ml. In every other case both are null.
+- The words come from speech recognition, so one stray word may be wrong. Go by the rest.
 - Use null for anything not said. Never guess a number.
 - amount is in whole rupees. Give quantity in the product's own unit, converting grams or ml.
   If the spoken unit cannot be converted (bori, packet), return the spoken unit unchanged.

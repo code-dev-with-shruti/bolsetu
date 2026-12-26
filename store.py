@@ -112,6 +112,15 @@ def product(db, id_):
     return dict(row) if row else None
 
 
+def find_product(db, *names):
+    """The product with one of these names, in either script."""
+    wanted = {n.strip().casefold() for n in names if n and n.strip()}
+    for p in products(db):
+        if wanted & {p["name"].casefold(), p["name_hi"].casefold()}:
+            return p
+    return None
+
+
 def today(db):
     row = db.execute("""
         SELECT COALESCE(SUM(CASE WHEN type = 'sale' THEN amount END), 0) AS cash_sales,
@@ -162,6 +171,12 @@ def commit(db, id_):
     action = json.loads(row["payload"])
     check(db, action)
     db.execute("UPDATE pending_actions SET status = 'confirmed' WHERE id = ?", (id_,))
+    new = action.pop("new_product", None)
+    if new:
+        # Products are created only here, after the shopkeeper has said yes.
+        action["product_id"] = db.execute(
+            "INSERT INTO products (name, name_hi, unit, unit_hi, price) "
+            "VALUES (:name, :name_hi, :unit, :unit_hi, NULL)", new).lastrowid
     cur = db.execute(
         "INSERT INTO transactions (type, customer_id, product_id, quantity, amount) "
         "VALUES (:type, :customer_id, :product_id, :quantity, :amount)", action)
