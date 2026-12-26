@@ -49,9 +49,10 @@ def main():
             found = admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (NAME,)).fetchone()
             admin.execute(sql.SQL("{} ROLE {} LOGIN PASSWORD {}").format(
                 sql.SQL("ALTER" if found else "CREATE"), sql.Identifier(NAME), sql.Literal(own)))
-            if not admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", (NAME,)).fetchone():
-                admin.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(
-                    sql.Identifier(NAME), sql.Identifier(NAME)))
+            # One made by hand in pgAdmin belongs to postgres, so hand it to BolSetu's own user.
+            made = admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", (NAME,)).fetchone()
+            admin.execute(sql.SQL("ALTER DATABASE {} OWNER TO {}" if made else "CREATE DATABASE {} OWNER {}")
+                          .format(sql.Identifier(NAME), sql.Identifier(NAME)))
         url = f"postgresql://{NAME}:{own}@{host}:{port}/{NAME}"
         text = re.sub(r"^DATABASE_URL=.*\n?", "", text, flags=re.M).rstrip("\n")
         ENV.write_text(f"{text}\n\n# Your own database. Keep this line private.\nDATABASE_URL={url}\n",
