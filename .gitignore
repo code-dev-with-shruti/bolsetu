@@ -5,3 +5,6 @@ __pycache__/
 *.db
 *.db-journal
 .DS_Store
+/story/
+/voices/
+/BolSetu_story.mp4
