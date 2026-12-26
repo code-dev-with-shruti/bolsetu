@@ -32,6 +32,9 @@
   h1 { margin:0; font-size:31px; line-height:1; font-weight:800; display:flex; align-items:center; gap:10px; white-space:nowrap; }
   h1 svg { width:42px; height:42px; }
   header p { margin:0; font-size:16px; flex:1; }
+  select { appearance:none; padding-right:42px; cursor:pointer; text-overflow:ellipsis;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d0c1f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 18px; }
+  select:disabled { background-image:none; padding-right:12px; background-color:var(--wash); color:var(--ink); opacity:1; cursor:default; }  /* Nothing to choose, so no arrow. */
   header select { color:var(--ink); border:0; font-weight:600; }
   nav { display:flex; gap:6px; }
   nav button { padding:6px 18px; border-radius:10px; background:none; color:#fff; font-weight:600; display:flex; align-items:center; gap:8px; }
@@ -107,16 +110,20 @@
   .pages button { background:#ffffff26; color:#fff; font-weight:600; border-radius:12px 12px 0 0; padding:8px 6px; line-height:1.2; }
   .pages button[aria-pressed=true] { background:#fff; color:var(--red-dark); }
   .paper { flex:1; overflow-y:auto; padding-top:6px; background:linear-gradient(90deg, transparent 51px, #e79aa6 51px 52px, transparent 52px 55px, #e79aa6 55px 56px, transparent 56px); }
-  .line { display:flex; align-items:center; gap:12px; min-height:64px; padding:8px 20px 8px 8px; border-bottom:1px solid var(--rule); }
-  .line > svg, .face { flex:none; width:36px; height:36px; margin-right:12px; }
+  .line { display:grid; grid-template-columns:36px 1fr auto; align-items:center; gap:0 12px; min-height:64px; padding:10px 20px 10px 8px; border-bottom:1px solid var(--rule); }
+  .line > svg, .face { width:36px; height:36px; }
   .face { border-radius:50%; display:grid; place-items:center; font:700 18px/1 var(--title); color:#fff; padding-top:3px; }
-  .line > div { flex:1; line-height:1.3; font-size:18px; }
+  .line .words { line-height:1.3; font-size:18px; padding-left:12px; min-width:0; overflow-wrap:anywhere; }
   .line small { display:block; font-size:15px; color:var(--soft); } .line .agreed, .line .settled { color:var(--green); font-weight:600; } .line .disputed, .line .low { color:var(--red); font-weight:600; }
   .line b { font-size:21px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .line.undone { color:var(--soft); }  .line.undone b { font-size:16px; }
-  .hear { background:var(--gold-pale); border-radius:10px; padding:4px 14px; margin-top:6px; font-weight:600; font-size:16px; display:flex; align-items:center; gap:8px; } .hear svg { width:20px; height:20px; flex:none; }
+  .hear { background:var(--gold-pale); border-radius:10px; padding:4px 14px; font-weight:600; font-size:16px; display:flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; } .hear svg { width:20px; height:20px; flex:none; }
   .line .said { color:var(--ink); overflow-wrap:anywhere; }
-  .acts { display:flex; flex-wrap:wrap; gap:8px; } .acts .quiet { background:var(--wash); color:var(--red-dark); }
+  .acts { grid-column:2/-1; display:flex; flex-wrap:wrap; gap:8px; padding:8px 0 2px 12px; }
+  #recent .line { align-items:start; }
+  #customers .line { grid-template-columns:36px 1fr auto 140px; }  /* Name, amount, button: each in its own column. */
+  #customers .acts { grid-column:4; padding:0; } #customers .hear { width:100%; padding:4px 8px; }
+  .acts .quiet { background:var(--wash); color:var(--red-dark); }
   #addStock { margin:10px 14px 10px 68px; }
   dialog { width:min(460px, calc(100vw - 28px)); border:0; border-radius:18px; padding:0; color:var(--ink); box-shadow:0 24px 70px #2a151866; }
   dialog::backdrop { background:#2a151899; }
@@ -173,6 +180,7 @@
     body { padding-bottom:calc(66px + env(safe-area-inset-bottom)); }
     .talk { height:calc(100dvh - 190px); min-height:520px; } .book { height:auto; } #chat { padding:12px 14px; } .composer { padding:8px 10px 10px; } section { padding:18px 16px; } #say { font-size:23px; } #choice button { min-height:56px; font-size:21px; }
     .hero { grid-template-columns:1fr 1fr; } .hero > div:nth-child(even) { border-left:0; } .hero > :first-child { grid-column:1/-1; grid-row:auto; } .hero b { font-size:24px; } .hero > div { padding:12px 16px; }
+    #customers .line { grid-template-columns:36px 1fr auto 110px; padding-right:12px; gap:0 10px; } #customers .hear svg { display:none; }
     .told { padding:16px; } #back { margin-left:0; } .bar [data-period] { flex:1 1 28%; } .when { flex:1; }
   }
   @media (prefers-reduced-motion:reduce) { *, .line.changed { animation:none !important; transition:none !important; } #mic.on { outline:7px solid #14713f55; } }
@@ -276,7 +284,7 @@ const TEXT = {
   en: { name:"BolSetu", tagline:"Just speak. Your khata writes itself.", reset:"Reset demo data", khata:"Khata", board:"Earnings",
     hello:"Hello! What should I write down?", tap:"Please tap the mic and speak", listening:"Listening. Tap when you finish.",
     writing:"Writing it down…", saving:"Saving…", cancelling:"Cancelling…", mic:"Allow the microphone for this page, then tap again.",
-    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry", addStock:"+ Add stock", newItem:"A new item", itemName:"Name of the item", unit:"Unit", paidFor:"Total price paid ₹ (optional)", save:"Save", gotMoney:"Money received", howMuch:"How much? ₹", lessIsFine:"If they paid less, change the amount.", change:"Edit", note:"Comment", close:"Discard", surely:"Tap again to delete",
+    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry", addStock:"+ Add stock", newItem:"A new item", itemName:"Name of the item", unit:"Unit", paidFor:"Total price paid ₹ (optional)", save:"Save", addMoney:"Add payment", gotMoney:"Money received", howMuch:"How much? ₹", lessIsFine:"If they paid less, change the amount.", change:"Edit", note:"Comment", close:"Discard", surely:"Tap again to delete",
     none:"Nothing saved yet.", undone:"Undone", speaking:"Speaking with Sarvam Bulbul v4", noVoice:"No voice: ",
     week:"Week", month:"Month", year:"Year", profit:"Profit on goods", sales:"Sales", given:"Credit given", repaid:"Credit repaid",
     bought:"Goods bought", net:"Profit after costs", costs:"Costs", costsTitle:"Shop costs", costKind:"Kind of cost", costName:"For what? (optional)", costNameMust:"For what?", amount:"Amount ₹", add:"Add", total:"Total", noCosts:"No costs recorded in this period.",
@@ -295,7 +303,7 @@ const TEXT = {
   hi: { name:"बोलसेतु", tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"कमाई और खर्च",
     hello:"नमस्ते जी! बताइए, क्या लिखना है?", tap:"कृपया माइक दबाकर बोलिए", listening:"जी, सुन रही हूँ। बात पूरी होने पर फिर दबाइए।",
     writing:"लिख रही हूँ…", saving:"सेव हो रहा है…", cancelling:"रद्द हो रहा है…", mic:"इस पेज को माइक की इजाज़त दीजिए, फिर दबाइए।",
-    send:"भेजें", type:"या यहाँ लिख दीजिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", toReceive:"आपको कुल लेने हैं", owedBy:n => `${n} ${n === 1 ? "ग्राहक" : "ग्राहकों"} से`, pageOwes:"किससे लेना है", pageWritten:"क्या लिखा गया", pageLeft:"सामान कितना बचा", owes:"इनसे लेने हैं", settled:"हिसाब साफ़ है", low:"कम बचा है, मँगवा लीजिए", number:"एंट्री", addStock:"+ सामान जोड़िए", newItem:"नया सामान", itemName:"सामान का नाम", unit:"माप", paidFor:"कुल कितने में खरीदा ₹ (ज़रूरी नहीं)", save:"सेव कीजिए", gotMoney:"पैसे मिले", howMuch:"कितने मिले? ₹", lessIsFine:"कम मिले हों तो रकम बदल दीजिए।", change:"बदलिए", note:"टिप्पणी", close:"रहने दीजिए", surely:"हटाने के लिए फिर दबाइए",
+    send:"भेजें", type:"या यहाँ लिख दीजिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", toReceive:"आपको कुल लेने हैं", owedBy:n => `${n} ${n === 1 ? "ग्राहक" : "ग्राहकों"} से`, pageOwes:"किससे लेना है", pageWritten:"क्या लिखा गया", pageLeft:"सामान कितना बचा", owes:"इनसे लेने हैं", settled:"हिसाब साफ़ है", low:"कम बचा है, मँगवा लीजिए", number:"एंट्री", addStock:"+ सामान जोड़िए", newItem:"नया सामान", itemName:"सामान का नाम", unit:"माप", paidFor:"कुल कितने में खरीदा ₹ (ज़रूरी नहीं)", save:"सेव कीजिए", addMoney:"जमा लिखिए", gotMoney:"पैसे मिले", howMuch:"कितने मिले? ₹", lessIsFine:"कम मिले हों तो रकम बदल दीजिए।", change:"बदलिए", note:"टिप्पणी", close:"रहने दीजिए", surely:"हटाने के लिए फिर दबाइए",
     none:"अभी कुछ नहीं लिखा।", undone:"हटाई गई", speaking:"Sarvam Bulbul v4 की आवाज़", noVoice:"आवाज़ नहीं आई: ",
     week:"हफ़्ता", month:"महीना", year:"साल", profit:"सामान पर मुनाफ़ा", sales:"बिक्री", given:"उधार दिया", repaid:"उधार वापस आया",
     bought:"सामान खरीदा", net:"खर्च के बाद मुनाफ़ा", costs:"खर्च", costsTitle:"दुकान का खर्च", costKind:"किस तरह का खर्च", costName:"किस चीज़ का? (ज़रूरी नहीं)", costNameMust:"किस चीज़ का?", amount:"रकम ₹", add:"जोड़ें", total:"कुल", noCosts:"इस समय में कोई खर्च नहीं लिखा।",
@@ -388,7 +396,7 @@ function lines(id, rows) {
   $(id).replaceChildren(...rows.map(({ key, icon, label, value, notes = [], undone, acts = [] }) => {
     const row = el("div", "", "line" + (key in seen && seen[key] !== value ? " changed" : "") + (undone ? " undone" : ""));
     seen[key] = value;
-    const words = el("div", label);
+    const words = el("div", label, "words");
     words.append(...notes.filter(Boolean).map(([text, style]) => el("small", text, style)));
     const buttons = el("div", "", "acts");
     for (const [text, action, icon, style = ""] of acts.filter(Boolean)) {
@@ -399,8 +407,8 @@ function lines(id, rows) {
       button.onclick = action;
       buttons.append(button);
     }
-    if (buttons.children.length) words.append(buttons);
     row.append(icon, words, el("b", value));
+    if (buttons.children.length) row.append(buttons);
     return row;
   }));
   if (!rows.length) $(id).append(el("div", T.none, "empty"));
@@ -476,7 +484,7 @@ async function refresh() {
   $("owedBy").textContent = T.owedBy(owing.length);
   lines("customers", s.customers.map((c, i) => ({ key: "c" + c.id, icon: face(c, i), label: named(c), value: inr(c.balance),
     order: c.balance, notes: [c.balance > 0 ? [T.owes] : [T.settled, "settled"]],
-    acts: [c.balance > 0 && [T.gotMoney, () => openEditor({ title: T.gotMoney, about: `${named(c)}, ${inr(c.balance)}. ${T.lessIsFine}`, fields: ["amount"],
+    acts: [c.balance > 0 && [T.addMoney, () => openEditor({ title: T.gotMoney, about: `${named(c)}, ${inr(c.balance)}. ${T.lessIsFine}`, fields: ["amount"],
       amountLabel: T.howMuch, amount: c.balance, max: c.balance, path: `/api/customers/${c.id}/paid`, page: "customers" }), RUPEE]] })).sort((a, b) => b.order - a.order));
   lines("products", s.products.map((p, i) => ({ key: "p" + p.id, icon: picture(p, i), label: named(p),
     value: measure(p.stock, p.unit), notes: [p.low && [T.low, "low"]] })));
