@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BolSetu</title>
+<link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+<header><h1><svg viewBox="0 0 42 42" aria-hidden="true"><rect x="1" y="1" width="40" height="40" rx="10" fill="#fff"/><path d="M6 28C10 13 32 13 36 28" fill="none" stroke="#a81530" stroke-width="4.5" stroke-linecap="round"/><path d="M14 20v8M21 17.5V28M28 20v8" stroke="#a81530" stroke-width="2.5"/><path d="M5 31.5h32" stroke="#f6b92c" stroke-width="4" stroke-linecap="round"/></svg><span data-t="name"></span></h1><p data-t="tagline"></p>
+  <nav><button type="button" data-view="khata" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 3v18M12.5 8.5h3.5M12.5 12.5h3.5"/></svg><span data-t="khata"></span></button>
+    <button type="button" data-view="board" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-10"/></svg><span data-t="board"></span></button></nav>
+  <select id="language" aria-label="Language"></select></header>
+<main id="khata">
+  <div class="left"><section class="talk">
+    <svg id="scene" viewBox="0 0 680 236" data-state="idle" role="img" aria-labelledby="sceneName"><title id="sceneName"></title>
+      <path d="M0 0h400v236H0z" fill="#e89a1c"/>
+      <path d="M0 92h136M0 158h112" stroke="#8c4a10" stroke-width="7"/>
+      <g><path d="M10 60h24v29H10z" fill="#c8402f"/><path d="M8 54h28v8H8zM44 50h28v8H44z" fill="#fff"/><path d="M46 58h24v31H46z" fill="#fbe3a4"/><path d="M82 66q14-9 28 0v23H82z" fill="#14713f"/><path d="M12 128h30v27H12z" fill="#fff"/><path d="M12 136h30v9H12z" fill="#a81530"/><path d="M54 122q17 2 34 0l4 33H50z" fill="#f4dfb8"/><path d="M58 122q13-10 26 0" fill="#dcbf88"/></g>
+      <path d="M400 0h280v236H400z" fill="#f6b92c"/><path d="M400 176q70-26 140-9t140-13v82H400z" fill="#d9921a" opacity=".55"/>
+      <g class="way" fill="none" stroke-width="6" stroke-linecap="round"><path d="M236 128C286 60 396 60 446 128"/></g>
+      <g class="person shop"><path d="M120 236c0-54 22-78 62-78s62 24 62 78z" fill="#14713f"/><path d="M150 162c18 26 44 44 78 74h-34c-26-20-48-42-58-66z" fill="#f6d77c"/><path d="M170 140h24v22q-12 10-24 0z" fill="#9b5a34"/><circle cx="196" cy="76" r="15" fill="#2a1518"/><path d="M146 110c-2-66 74-66 72 0 0 22-14 40-36 40s-36-18-36-40z" fill="#2a1518"/><path d="M154 112c0-36 56-36 56 0 0 20-10 34-28 34s-28-14-28-34z" fill="#b06f44"/><path d="M152 108c12-6 24-16 30-28 6 12 18 22 30 28-4-32-56-36-60 0z" fill="#2a1518"/><circle cx="182" cy="99" r="3" fill="#a81530"/><path d="M170 112v4M194 112v4" stroke="#2a1518" stroke-width="4" stroke-linecap="round"/><path d="M173 128q9 8 18 0" fill="none" stroke="#5f2417" stroke-width="3.5" stroke-linecap="round"/>
+        <path class="waves" d="M224 112q8 9 0 18M234 105q14 16 0 32" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+      <g class="person them"><path d="M438 236c0-54 22-78 62-78s62 24 62 78z" fill="#1f5fa8"/><path d="M490 160h20l-6 40h-8z" fill="#fff"/><path d="M488 140h24v20q-12 10-24 0z" fill="#7d4527"/><path d="M470 108c0-42 60-42 60 0 0 22-12 40-30 40s-30-18-30-40z" fill="#93552f"/><path d="M466 106c-6-50 74-54 68 0-6-12-14-18-22-20-14 4-34 2-46 20z" fill="#2a1518"/><path d="M488 112v4M512 112v4" stroke="#2a1518" stroke-width="4" stroke-linecap="round"/><path d="M487 126q13-8 26 0-13 5-26 0z" fill="#2a1518"/><path d="M493 134q7 5 14 0" fill="none" stroke="#4d1d12" stroke-width="3" stroke-linecap="round"/>
+        <path class="waves" d="M458 112q-8 9 0 18M448 105q-14 16 0 32" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+      <path d="M0 206h404v30H0z" fill="#8c1026"/><path d="M0 200h412v9H0z" fill="#c42a45"/>
+      <path d="M58 164h52v36H58z" fill="#fff"/><path d="M58 164h9v36h-9z" fill="#a81530"/><path d="M74 174h28M74 182h28M74 190h18" stroke="#c9a4aa" stroke-width="2.5"/>
+      <g class="slip"><path d="M286 52h110v50l-9-5-9 5-9-5-9 5-10-5-9 5-9-5-9 5-9-5-9 5-9-5-9 5z" fill="#fff"/><text id="slip" x="341" y="86" font-size="29" fill="#2a1518"></text></g>
+      <g class="ticks one"><circle cx="262" cy="150" r="15" fill="#14713f"/><path d="M255 150l5 6 9-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g class="ticks"><circle cx="420" cy="150" r="15" fill="#14713f"/><path d="M413 150l5 6 9-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g><path d="M0 0h680v20H0z" fill="#fff"/><path id="awning" fill="#a81530"/><path id="awningWhite" fill="#fff"/></g>
+      <text id="shopLanguage" x="182" y="228" font-size="19" fill="#fff"></text><text id="theirLanguage" x="500" y="228" font-size="19" fill="#fff"></text>
+    </svg>
+    <div id="chat">
+      <div id="history"></div>
+      <div class="heard"><span class="who" id="who" data-t="theySaid" hidden></span><span id="heard"></span></div>
+      <div id="reply" aria-live="polite">
+        <div id="say"></div>
+        <div id="sayEn"></div>
+        <div id="saying"></div>
+        <div id="choice" hidden><button type="button" id="yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 6L20 6"/></svg><span></span></button><button type="button" id="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span></span></button></div>
+      </div>
+      <div id="examples" hidden><p data-t="sayThis"></p></div>
+      <div id="bridge" hidden><p id="bridgeText"></p><div><select id="theirs" data-label="theirLanguage"></select><button type="button" class="main-button" id="askThem" data-t="askThem"></button></div></div>
+      <button type="button" class="plain" id="undoIt" data-t="undoIt" hidden></button>
+      <button type="button" class="plain" id="skip" data-t="skip" hidden></button>
+    </div>
+    <div class="composer">
+      <div class="hint"><div id="status" role="status"></div></div>
+      <form id="typed"><input id="text" maxlength="500" autocomplete="off" aria-label="Type instead">
+        <button id="send" data-label="send" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
+        <button id="mic" type="button" aria-label="Start speaking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button></form>
+    </div>
+  </section></div>
+  <section class="book">
+    <div class="owed"><span data-t="toReceive"></span><b id="owed"></b><span id="owedBy"></span></div>
+    <div class="pages"><button type="button" data-page="customers" aria-pressed="true" data-t="pageOwes"></button><button type="button" data-page="recent" aria-pressed="false" data-t="pageWritten"></button><button type="button" data-page="stock" aria-pressed="false" data-t="pageLeft"></button></div>
+    <div class="paper" id="customers"></div><div class="paper" id="recent" hidden></div><div class="paper" id="stock" hidden>
+      <button type="button" class="main-button" id="addStock" data-t="addStock"></button>
+      <div id="products"></div></div>
+  </section>
+</main>
+<main id="board" hidden>
+  <div class="bar wide">
+    <button type="button" data-period="week" data-t="week"></button><button type="button" data-period="month" data-t="month"></button><button type="button" data-period="year" data-t="year"></button>
+    <button type="button" id="back" aria-label="Earlier">‹</button><span class="when" id="when"></span><button type="button" id="forward" aria-label="Later">›</button>
+  </div>
+  <section class="wide totals">
+    <div class="hero" id="figures"></div><div class="told">
+    <p class="summary" id="summary"></p>
+    <button type="button" class="plain" id="read" data-t="read"></button> <span id="readStatus"></span>
+    <div class="note" id="noCost" hidden></div>
+    <div class="note" id="sample"></div>
+  </div></section>
+  <section class="wide"><h2 data-t="tips"></h2><ul class="tips" id="tips"></ul></section>
+  <section><h2 data-t="salesChart"></h2><div class="legend"><span><i style="background:#257de0"></i><span data-t="cash"></span></span><span><i style="background:#f47230"></i><span data-t="onCredit"></span></span></div><div class="chart" id="salesChart"></div></section>
+  <section><h2 data-t="profitChart"></h2><div class="legend"><span><i style="background:#257de0"></i><span data-t="profit"></span></span><span><i style="background:#ee7fac"></i><span data-t="costs"></span></span></div><div class="chart" id="profitChart"></div></section>
+  <section><h2 data-t="creditChart"></h2><div class="legend"><span><i style="background:#f47230"></i><span data-t="given"></span></span><span><i style="background:#00b894"></i><span data-t="repaid"></span></span></div><div class="chart" id="creditChart"></div></section>
+  <section><h2 data-t="items"></h2><div class="scroll" id="items"></div>
+    <details><summary data-t="table"></summary><div class="scroll" id="numbers"></div></details></section>
+  <section class="wide"><h2 data-t="costsTitle"></h2>
+    <form id="costForm"><select id="costKind" data-label="costKind"></select><input id="costName" maxlength="40"><input id="costAmount" type="number" inputmode="numeric" min="1" max="1000000" step="1" required><input id="costDay" type="date" data-label="date"><button class="main-button" data-t="add"></button></form>
+    <div id="costStatus" role="status"></div><div class="scroll" id="costs"></div>
+    <label class="check"><input type="checkbox" id="makes"><span data-t="makes"></span></label></section>
+</main>
+<dialog id="editor" aria-labelledby="editTitle"><form id="editForm">
+  <h2 id="editTitle"></h2><p id="editAbout"></p>
+  <label data-field="item"><span data-t="item"></span><select id="editItem"></select></label>
+  <label data-field="name"><span data-t="itemName"></span><input id="editName" maxlength="40"></label>
+  <label data-field="quantity"><span data-t="qty"></span><span class="pair"><input id="editQuantity" type="number" inputmode="decimal" min="0.001" max="100000" step="any"><select id="editUnit" data-label="unit"></select></span></label>
+  <label data-field="amount"><span id="editAmountLabel"></span><input id="editAmount" type="number" inputmode="numeric" min="1" max="1000000" step="1"></label>
+  <label data-field="note"><span data-t="note"></span><textarea id="editNote" rows="2" maxlength="200"></textarea></label>
+  <p id="editError" role="alert"></p>
+  <div class="ends"><button type="button" class="plain" id="editRemove" data-t="undoIt"></button><button type="button" class="plain" id="editCancel" data-t="close"></button><button class="main-button" data-t="save"></button></div>
+</form></dialog>
+<footer><button id="reset" type="button" data-t="reset"></button></footer>
+<script src="/static/js/text.js"></script>
+<script src="/static/js/khata.js"></script>
+<script src="/static/js/dashboard.js"></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 .env
 .git
 .venv
-__pycache__
+**/__pycache__
 *.db
 docs
-tests
-tools
+backend/tests
+backend/tools

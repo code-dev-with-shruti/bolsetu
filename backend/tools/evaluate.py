@@ -15,7 +15,7 @@ from bolsetu import ai, config, db, ledger
 from bolsetu.intents import Request
 from bolsetu.languages import LANGUAGES
 
-PHRASES = json.loads((config.ROOT / "tests" / "phrases.json").read_text(encoding="utf-8"))
+PHRASES = json.loads((config.BACKEND / "tests" / "phrases.json").read_text(encoding="utf-8"))
 CUSTOMERS = [{"id": i, "name": name, "name_hi": hi}
              for i, (name, hi, _) in enumerate(ledger.DEMO_CUSTOMERS, 1)]
 PRODUCTS = [{"id": i, "name": p[0], "name_hi": p[1], "unit": p[2]}
