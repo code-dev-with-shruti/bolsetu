@@ -4,7 +4,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 Intent = Literal["add_stock", "sale", "credit_sale", "repayment", "check_stock", "check_balance",
-                 "daily_summary", "low_stock", "undo_last", "unclear_payment", "unsupported"]
+                 "report", "low_stock", "undo_last", "unclear_payment", "unsupported"]
 
 
 class Request(BaseModel):
@@ -19,11 +19,13 @@ class Request(BaseModel):
     quantity: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     unit: Optional[str] = None
     amount: Optional[int] = Field(default=None, gt=0)
+    period: Optional[Literal["today", "week", "month", "year"]] = None
 
 
 _TYPES = {"intent": {"type": "string", "enum": list(Intent.__args__)},
           "customer_id": {"type": ["integer", "null"]}, "product_id": {"type": ["integer", "null"]},
-          "quantity": {"type": ["number", "null"]}, "amount": {"type": ["integer", "null"]}}
+          "quantity": {"type": ["number", "null"]}, "amount": {"type": ["integer", "null"]},
+          "period": {"enum": ["today", "week", "month", "year", None]}}
 
 RESPONSE_SCHEMA = {
     "type": "object",
@@ -33,18 +35,20 @@ RESPONSE_SCHEMA = {
     "additionalProperties": False,
 }
 
-PROMPT = """You turn what an Indian shopkeeper says (Hindi, English or mixed) into one JSON object.
+PROMPT = """You turn what an Indian shopkeeper says (any Indian language, English or a mix) into one JSON object.
 
 Intents:
 - add_stock: goods arrived, or the shopkeeper asks to write, put or add an item in stock
   (stock mein likho, daalo, jodo, add karo). Needs quantity, unit, and product_id or a new item.
+  amount is the total paid for these goods, only if spoken. If a price per unit is spoken, multiply.
 - sale: goods sold for cash. Needs product_id, quantity, unit. amount only if spoken.
 - credit_sale: a customer took goods on credit (udhaar). Needs a customer, and amount or a product.
   Fill product_id, quantity and unit if goods are named.
 - repayment: a customer paid back credit (udhaar chukaya, wapas kiya, jama kiya). Needs customer_id, amount.
 - check_stock: asks how much of a product is left. Needs product_id.
 - check_balance: asks what a customer owes. customer_id, or null for everyone together.
-- daily_summary: asks about today's sales.
+- report: asks about sales, earnings or profit (bikri, kamai, munafa) over a period. period is
+  today, week, month or year, and today if not said. In every other case period is null.
 - low_stock: asks what is running out or needs to be ordered.
 - undo_last: asks to remove or cancel the last saved entry (pichli entry hatao, galat likh diya).
 - unclear_payment: a customer gave money but it is not said whether it repays credit,

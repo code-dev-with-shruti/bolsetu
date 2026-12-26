@@ -1,27 +1,19 @@
-"""The conversation: understand, check, ask or read back, and save only after a yes."""
-import logging
+"""What the assistant says and does. graph.py decides the order these are called in."""
 import unicodedata
 import uuid
 from datetime import timedelta
 
-from pydantic import ValidationError
 from sqlalchemy import select, update
 
-from . import ai, ledger
+from . import ledger, reports
 from .db import session
+from .languages import FILLER, NO, YES
 from .ledger import UNIT_HI, RecordError, inr, num
 from .models import ConversationSession, PendingAction, now
-
-log = logging.getLogger("uvicorn.error")
 
 # An old question or an entry nobody answered must not be picked up by a later "yes".
 EXPIRES = timedelta(minutes=5)
 
-# A plain yes or no is matched here, so it costs no credits and the model cannot misread it.
-YES = set("हाँ हां हा जी ओके ठीक सही बिल्कुल लिखो लिख haan han haa ha ji yes yeah ok okay theek "
-          "thik sahi bilkul likho likh confirm".split())
-NO = set("नहीं नही ना मत रद्द कैंसिल गलत ग़लत nahi nahin nai na no mat cancel galat".split())
-FILLER = set("है दो कर करो दीजिए अरे hai do kar karo dijiye are please".split())
 NEW = set("नया नई naya nayi new".split())
 
 UNIT_WORDS = {
@@ -38,7 +30,10 @@ def words(text):
 
 
 def yes_or_no(text):
-    """True, False, or None when the words say more than a plain yes or no."""
+    """True, False, or None when the words say more than a plain yes or no.
+
+    Matched here in code, so it costs no credits and the model cannot misread it.
+    """
     said = set(words(text))
     if not said or said - YES - NO - FILLER:
         return None
@@ -61,74 +56,29 @@ NOTHING_SAVED = ("ठीक है, कुछ नहीं लिखा।", "Ok
 class Turn:
     """One request from one shopkeeper."""
 
-    def __init__(self, db, shop, text):
+    def __init__(self, db, shop, text, question=None):
         self.db, self.shop, self.text = db, shop, text
+        self.question = question  # What was asked last, if these words answer it.
 
-    def ask(self, hi, en):
+    def ask(self, hi, en, about=None):
         """Ask a question and remember what it was about. Nothing is saved."""
         row = self.db.get(ConversationSession, self.shop.id)
-        row.open_question = {"text": self.text, "asked": en}
+        row.open_question = {"text": self.text, "asked": en, "about": about}
         row.updated_at = now()
         return reply("question", hi, en)
 
     def propose(self, action, hi, en):
         """Read an entry back. It is saved only if this id is confirmed."""
         ledger.check(self.db, self.shop.business_id, action)
-        _drop_pending(self.db, self.shop.id, "replaced")
+        drop_pending(self.db, self.shop.id, "replaced")
         id_ = uuid.uuid4().hex
         self.db.add(PendingAction(id=id_, session_id=self.shop.id, action=action, heard=self.text))
         return reply("confirm", hi, en, id=id_, action=action)
 
 
-def _drop_pending(db, session_id, status):
+def drop_pending(db, session_id, status):
     db.execute(update(PendingAction).where(PendingAction.session_id == session_id,
                                            PendingAction.status == "pending").values(status=status))
-
-
-def handle(shop, text):
-    """Answer one spoken or typed request. `shop` is the caller's ConversationSession."""
-    answer = yes_or_no(text)
-    with session() as db:
-        pending = db.scalar(select(PendingAction).where(
-            PendingAction.session_id == shop.id, PendingAction.status == "pending",
-            PendingAction.created_at > now() - EXPIRES))
-        row = db.get(ConversationSession, shop.id)
-        question = row.open_question if row.updated_at > now() - EXPIRES else None
-        customers = ledger.customers(db, shop.business_id)
-        products = ledger.products(db, shop.business_id)
-
-    if pending:
-        if answer is True:
-            return confirm(shop, pending.id)
-        if answer is False:
-            return cancel(shop, pending.id)
-        if set(words(text)) & NO:  # "Nahi, 300 likho" corrects what was read back.
-            question = {"text": pending.heard, "asked": "Should I save this?"}
-    elif answer is not None and not question:
-        return reply("answer", "अभी कोई एंट्री बाकी नहीं है। बोलिए, क्या लिखना है?",
-                     "Nothing is waiting for a yes. What should I write down?")
-
-    full = f"{question['text']} / {text}" if question else text
-    try:
-        req = ai.understand(text, question, customers, products)
-    except ValidationError as exc:
-        log.warning("Model reply rejected: %s", exc)
-        req = None
-
-    try:
-        with session() as db:
-            # Anything other than a yes means the last read-back no longer stands.
-            _drop_pending(db, shop.id, "replaced")
-            db.get(ConversationSession, shop.id).open_question = None
-            turn = Turn(db, shop, full)
-            if req is None:
-                return turn.ask("समझ नहीं आया, फिर से बोलिए।", "I did not get that. Please say it again.")
-            try:
-                return respond(turn, req)
-            except RecordError as exc:
-                return refused(exc)
-    finally:
-        log.info("Request handled: %s", req.intent if req else "not understood")
 
 
 def respond(turn, req):
@@ -140,13 +90,9 @@ def respond(turn, req):
     if req.intent == "unsupported":
         return reply("answer", "मैं स्टॉक, बिक्री और उधार का हिसाब रख सकती हूँ।",
                      "I can keep track of stock, sales and credit.")
-    if req.intent == "daily_summary":
-        t = ledger.daily_report(db, shop_id)
-        return reply("answer",
-                     f"आज की नकद बिक्री {inr(t['cash_sales'])}, उधार बिक्री {inr(t['credit_sales'])}, "
-                     f"और उधार वसूली {inr(t['repayments'])} है।",
-                     f"Today: {inr(t['cash_sales'])} in cash sales, {inr(t['credit_sales'])} on credit "
-                     f"and {inr(t['repayments'])} repaid.")
+    if req.intent == "report":
+        r = reports.report(db, shop_id, req.period or "today")
+        return reply("answer", r["say"], r["say_en"])
     if req.intent == "low_stock":
         return low_stock_reply([x for x in products if x["low"]])
     if req.intent == "undo_last":
@@ -247,6 +193,14 @@ def about_product(turn, req, products, p):
     qty_en = f"{num(req.quantity)} {p['unit']} of {p['name']}"
     action = {"type": req.intent, "product_id": p.get("id"), "quantity": req.quantity}
     if req.intent == "add_stock":
+        if req.amount:
+            action["amount"] = req.amount
+            qty_hi, qty_en = f"{qty_hi}, {inr(req.amount)} में,", f"{qty_en}, bought for {inr(req.amount)},"
+        elif p.get("cost") is None and (turn.question or {}).get("about") != "cost":
+            # Asked once, for goods with no known buying price, because profit depends on it.
+            return turn.ask(f"{qty_hi} कुल कितने रुपये में खरीदा? नहीं पता तो बोलिए, पता नहीं।",
+                            f"How much did you pay for {qty_en} in total? Say \"don't know\" to skip.",
+                            about="cost")
         hi, en = f"स्टॉक में {qty_hi} जोड़ दूँ?", f"Add {qty_en} to stock?"
         if new:
             action["new_product"] = new

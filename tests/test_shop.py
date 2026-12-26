@@ -103,7 +103,7 @@ def test_two_entries_cannot_sell_the_same_stock(phone):
 
 def test_small_quantities_add_up_exactly(phone):
     for _ in range(3):
-        phone.confirm(phone.say("0.1 kilo gud stock mein daalo"))
+        phone.confirm(phone.say("0.1 kilo gud stock mein daalo 5 rupaye"))
     reply = phone.say("0.3 kilo gud becha 20 rupaye")
     assert reply["status"] == "confirm"
     phone.confirm(reply)
@@ -111,7 +111,9 @@ def test_small_quantities_add_up_exactly(phone):
 
 
 def test_new_item(phone):
-    reply = phone.say("5 kilo gud stock mein daalo")
+    assert phone.say("5 kilo gud stock mein daalo")["status"] == "question"
+    reply = phone.say("200 rupaye")
+    assert reply["action"]["amount"] == 200
     assert "new item" in reply["say_en"]
     assert len(phone.get("/api/products").json()) == 5
     phone.confirm(reply)
@@ -152,7 +154,7 @@ def test_undo_needs_yes_and_puts_everything_back(phone):
 
 
 def test_undo_is_refused_when_goods_are_sold(phone):
-    phone.confirm(phone.say("5 kilo gud stock mein daalo"))
+    phone.confirm(phone.say("5 kilo gud stock mein daalo 200 rupaye"))
     phone.confirm(phone.say("3 kilo gud becha 200 rupaye"))
     stock_in = phone.get("/api/transactions?type=add_stock").json()[0]
     assert phone.post(f"/api/transactions/{stock_in['id']}/undo").json()["status"] == "refused"
@@ -200,7 +202,7 @@ def test_reset(phone):
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("हाँ", True), ("haan likh do", True), ("ठीक है।", True), ("OK", True), ("जी", True),
+    ("हाँ", True), ("haan likh do", True), ("ठीक है।", True), ("சரி", True), ("అవును", True), ("না", False), ("வேண்டாம்", False), ("OK", True), ("जी", True),
     ("नहीं", False), ("theek nahi hai", False), ("हाँ नहीं", False),
     ("haan 300 likho", None), ("nahi 300", None), ("do", None), ("Ramesh", None), ("...", None),
 ])

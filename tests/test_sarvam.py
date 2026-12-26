@@ -23,6 +23,8 @@ def requests(monkeypatch):
             return httpx.Response(200, json={"request_id": "1", "transcript": " रमेश ने 500 दिए "})
         if "text-to-speech" in path:
             return httpx.Response(200, json={"request_id": "1", "audios": [base64.b64encode(b"RIFF").decode()]})
+        if "translate" in path:
+            return httpx.Response(200, json={"translated_text": "₹500 சேமிக்கவா?", "source_language_code": "en-IN"})
         return httpx.Response(200, json={
             "id": "1", "object": "chat.completion", "created": 1, "model": sarvam.LLM_MODEL,
             "choices": [{"index": 0, "finish_reason": "stop",
@@ -53,4 +55,10 @@ def test_understand(requests):
 
 
 def test_speak(requests):
-    assert sarvam.speak("नमस्ते") == (b"RIFF", pytest.approx(0.012))
+    assert sarvam.speak("नमस्ते", "hi-IN") == (b"RIFF", pytest.approx(0.012))
+
+
+def test_translate(requests):
+    assert sarvam.translate("Save ₹500?", "ta-IN") == ("₹500 சேமிக்கவா?", pytest.approx(0.02))
+    sent = json.loads(next(iter(requests.values())))
+    assert sent["target_language_code"] == "ta-IN" and sent["numerals_format"] == "international"

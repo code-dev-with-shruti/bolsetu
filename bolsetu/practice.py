@@ -43,8 +43,10 @@ def understand(text, question, customers, products):
         return Request(intent="undo_last")
     if _has(text, "khatam|kam|low|order"):
         return Request(intent="low_stock")
-    if _has(text, "aaj|today"):
-        return Request(intent="daily_summary")
+    if _has(text, "aaj|today|munafa|bikri|kamai|profit|sales"):
+        period = ("year" if _has(text, "saal|year") else "month" if _has(text, "mahine|mahina|month")
+                  else "week" if _has(text, "hafte|hafta|week") else "today")
+        return Request(intent="report", period=period)
     if _has(text, "kitna|kitni|kitne|how much"):
         if product_id:
             return Request(intent="check_stock", product_id=product_id)

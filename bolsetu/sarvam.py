@@ -1,4 +1,4 @@
-"""The three Sarvam calls. Each returns its result and what it cost in rupees of credits.
+"""The four Sarvam calls. Each returns its result and what it cost in rupees of credits.
 
 Prices are the pay-as-you-go list prices from https://docs.sarvam.ai/api/getting-started/pricing
 (checked 26 Dec 2026, before GST). They are for our own running total; Sarvam's bill is the truth.
@@ -11,16 +11,18 @@ from sarvamai import SarvamAI
 
 from . import config
 from .intents import PROMPT, RESPONSE_SCHEMA
+from .languages import voice
 
 STT_MODEL = "saaras:v4"
 LLM_MODEL = "sarvam-105b-conversations"
 TTS_MODEL = "bulbul:v4-flash"
-TTS_SPEAKER = "aparna_hi_customer"
+TRANSLATE_MODEL = "mayura:v1"
 
 STT_PER_SECOND = 29.40 / 3600
 LLM_PER_INPUT_TOKEN = 10 / 1_000_000
 LLM_PER_OUTPUT_TOKEN = 25 / 1_000_000
 TTS_PER_CHARACTER = 20 / 10_000
+TRANSLATE_PER_CHARACTER = 2 / 1_000
 
 
 @lru_cache
@@ -58,8 +60,16 @@ def understand(text, question, customers, products):
     return raw[raw.find("{"):raw.rfind("}") + 1], cost
 
 
-def speak(text):
+def translate(text, language):
+    """From English into everyday wording, keeping 0-9 digits."""
+    result = client().text.translate(
+        input=text, source_language_code="en-IN", target_language_code=language,
+        model=TRANSLATE_MODEL, mode="modern-colloquial", numerals_format="international")
+    return result.translated_text.strip(), len(text) * TRANSLATE_PER_CHARACTER
+
+
+def speak(text, language):
     result = client().text_to_speech.convert(
-        text=text, language_code="hi-IN", enable_preprocessing=True,
-        model=TTS_MODEL, speaker=TTS_SPEAKER)
+        text=text, language_code=language, enable_preprocessing=True,
+        model=TTS_MODEL, speaker=voice(language))
     return base64.b64decode("".join(result.audios)), len(text) * TTS_PER_CHARACTER

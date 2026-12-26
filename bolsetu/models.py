@@ -73,14 +73,16 @@ class Transaction(Base):
         UniqueConstraint("business_id", "number"),
         CheckConstraint("type IN ('add_stock', 'sale', 'credit_sale', 'repayment')"),
         CheckConstraint("status IN ('posted', 'undone')"),
+        CheckConstraint("source IN ('entry', 'opening', 'sample')"),
         CheckConstraint("amount > 0"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id"), index=True)
-    number: Mapped[int | None]  # Counts up within one shop. Empty for opening balances.
+    number: Mapped[int | None]  # Counts up within one shop. Only the shopkeeper's own entries have one.
+    source: Mapped[str] = mapped_column(String(10), default="entry")
     type: Mapped[str] = mapped_column(String(20))
     customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"))
-    amount: Mapped[int | None]  # Whole rupees.
+    amount: Mapped[int | None]  # Whole rupees. For add_stock, the total paid, if known.
     status: Mapped[str] = mapped_column(String(10), default="posted")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
@@ -92,6 +94,8 @@ class TransactionItem(Base):
     transaction_id: Mapped[int] = mapped_column(ForeignKey("transactions.id"), index=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
     quantity: Mapped[float] = mapped_column(Quantity)
+    # What one unit had cost the shop when it was sold. Empty if the buying price was not known.
+    unit_cost: Mapped[float | None] = mapped_column(Quantity)
 
 
 class InventoryMovement(Base):
@@ -139,6 +143,13 @@ class AuditLog(Base):
     before: Mapped[dict] = mapped_column(JSON)
     after: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class Translation(Base):
+    """A reply already translated, so the same sentence is not paid for again."""
+    __tablename__ = "translations"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # Hash of language and text.
+    text: Mapped[str] = mapped_column(Text)
 
 
 class CreditUse(Base):

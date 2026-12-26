@@ -114,3 +114,41 @@ def test_long_recording_is_refused_before_spending(phone, live):
 def test_schema_sent_to_the_model_matches_what_is_accepted():
     from bolsetu.intents import RESPONSE_SCHEMA
     assert RESPONSE_SCHEMA["required"] == list(Request.model_fields)
+
+
+def test_replies_in_the_chosen_language(phone, live, monkeypatch):
+    asked = []
+
+    def translate(text, language):
+        asked.append(text)
+        return "மொத்த கடன் ₹1,650.", 0.1
+    monkeypatch.setattr(sarvam, "translate", translate)
+    phone.post("/api/language", json={"language": "ta-IN"}).raise_for_status()
+    for _ in range(2):
+        reply = phone.say("kitna udhaar hai")
+        assert (reply["say"], reply["say_language"]) == ("மொத்த கடன் ₹1,650.", "ta-IN")
+    assert len(asked) == 1  # The second time is free.
+
+
+@pytest.mark.parametrize("bad", ["மொத்த கடன் ₹16,50.0", "மொத்த கடன்", "₹1,650 ₹2"])
+def test_translation_that_changes_a_number_is_not_used(phone, live, monkeypatch, bad):
+    monkeypatch.setattr(sarvam, "translate", lambda *_: (bad, 0.1))
+    phone.post("/api/language", json={"language": "ta-IN"})
+    reply = phone.say("kitna udhaar hai")
+    assert (reply["say"], reply["say_language"]) == (reply["say_en"], "en-IN")
+
+
+def test_saving_works_when_translation_fails(phone, live, monkeypatch):
+    def fail(*_):
+        raise httpx.ConnectError("down")
+    monkeypatch.setattr(sarvam, "translate", fail)
+    phone.post("/api/language", json={"language": "te-IN"})
+    ramesh = next(c["id"] for c in phone.get("/api/customers").json() if c["name"] == "Ramesh")
+    live.reply.update(intent="credit_sale", customer_id=ramesh, amount=500)
+    phone.say("Ramesh ne 500 ka udhaar liya")
+    assert phone.say("అవును")["status"] == "saved"
+    assert phone.owed("Ramesh") == 1700
+
+
+def test_unknown_language_is_refused(phone):
+    assert phone.post("/api/language", json={"language": "fr-FR"}).status_code == 422

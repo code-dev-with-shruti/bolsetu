@@ -4,14 +4,21 @@ Each call checks the daily limit first and is written to the credit_use table af
 In practice mode nothing in this module contacts Sarvam.
 """
 import hashlib
+import logging
+import re
 from datetime import datetime, time, timezone
 
+import httpx
+from sarvamai.core.api_error import ApiError
 from sqlalchemy import func, select
 
 from . import config, practice, sarvam
 from .db import session
 from .intents import Request
-from .models import IST, CreditUse
+from .languages import voice
+from .models import IST, CreditUse, Translation
+
+log = logging.getLogger("uvicorn.error")
 
 
 class Unavailable(Exception):
@@ -55,13 +62,51 @@ def understand(text, question, customers, products):
     return Request.model_validate_json(raw)
 
 
-def speak(text):
+def in_language(reply, language):
+    """The reply with `say` in the shopkeeper's language.
+
+    A translation is used only if every number survived it. Otherwise, or if Sarvam cannot be
+    reached, the shopkeeper gets the English sentence instead of a wrong or missing one.
+    """
+    if language == "hi-IN":
+        return {**reply, "say_language": "hi-IN"}
+    english = reply["say_en"]
+    text = english if language == "en-IN" else _translation(english, language)
+    if text is None:
+        text, language = english, "en-IN"
+    return {**reply, "say": text, "say_language": language}
+
+
+def _translation(english, language):
+    key = hashlib.sha256(f"{sarvam.TRANSLATE_MODEL}|{language}|{english}".encode()).hexdigest()
+    with session() as db:
+        saved = db.get(Translation, key)
+    if saved:
+        return saved.text
+    try:
+        text = _spend("translation", sarvam.translate, english, language)
+    except (Unavailable, ApiError, httpx.HTTPError) as exc:
+        log.warning("Reply not translated: %s", exc)
+        return None
+    if _numbers(text) != _numbers(english):
+        log.warning("Translation to %s changed a number, so it was not used.", language)
+        return None
+    with session() as db:
+        db.merge(Translation(key=key, text=text))
+    return text
+
+
+def _numbers(text):
+    return sorted(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+
+
+def speak(text, language):
     """Speech is saved on disk, so hearing the same sentence again costs nothing."""
-    key = hashlib.sha256(f"{sarvam.TTS_MODEL}|{sarvam.TTS_SPEAKER}|{text}".encode()).hexdigest()
+    key = hashlib.sha256(f"{sarvam.TTS_MODEL}|{voice(language)}|{language}|{text}".encode()).hexdigest()
     path = config.SPEECH_CACHE / f"{key}.wav"
     if path.exists():
         return path.read_bytes()
-    audio = _spend("text_to_speech", sarvam.speak, text)
+    audio = _spend("text_to_speech", sarvam.speak, text, language)
     path.parent.mkdir(exist_ok=True)
     partial = path.with_suffix(".tmp")
     partial.write_bytes(audio)

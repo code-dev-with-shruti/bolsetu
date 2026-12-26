@@ -43,28 +43,53 @@ BolSetu only calls Sarvam when someone speaks, types a request or needs a new se
 ```mermaid
 flowchart LR
     A[Shopkeeper speaks] --> B[Saaras v4<br>speech to text]
-    B --> C[Sarvam 105B<br>one allowed intent]
-    C --> D{Backend checks<br>names, stock, amounts}
-    D -- unclear --> E[Ask a question]
+    B --> L{listen}
+    L -- haan --> S[save]
+    L -- nahi --> X[cancel]
+    L -- anything else --> C[understand<br>Sarvam 105B]
+    C --> D[decide<br>check names, stock, amounts]
+    D -- unclear --> Q[Ask a question]
     D -- clear --> F[Read it back]
-    F -- haan --> G[(Khata, stock,<br>audit log)]
-    E --> H[Bulbul v4 Flash speaks]
-    F --> H
-    G --> H
-    H --> A
+    S --> G[(Khata, stock,<br>audit log)]
+    S --> T[translate<br>Mayura]
+    X --> T
+    Q --> T
+    F --> T
+    T --> V[Bulbul v4 Flash speaks]
+    V --> A
 ```
 
-The model never touches the database. It can only return one of eleven intents with ids and
-numbers, and anything else is rejected. The rest is ordinary code:
+The middle of this picture is a LangGraph graph, in `bolsetu/graph.py`. The model never touches the
+database. It can only return one of eleven intents with ids and numbers, and anything else is
+rejected. The rest is ordinary code:
 
 | File | What it does |
 | --- | --- |
 | `bolsetu/api.py` | Web API. Lists every endpoint at `/docs`. |
-| `bolsetu/assistant.py` | The conversation: ask, read back, yes or no. |
+| `bolsetu/graph.py` | The conversation's steps and the order they run in. |
+| `bolsetu/assistant.py` | What each step says and does. |
 | `bolsetu/ledger.py` | Shop rules. The only code that writes shop records. |
-| `bolsetu/ai.py` | Daily limit, spend log and saved speech, around every Sarvam call. |
-| `bolsetu/sarvam.py` | The three Sarvam calls. |
+| `bolsetu/reports.py` | Week, month and year reports, profit and tips. |
+| `bolsetu/ai.py` | Daily limit, spend log, saved speech and translations, around every Sarvam call. |
+| `bolsetu/sarvam.py` | The four Sarvam calls. |
 | `bolsetu/models.py` | Database tables. |
+
+## Dashboard
+
+Sales, profit, credit given and repaid, and goods bought, by week, month or year, each compared with
+the same days before. It also says what to do next, such as what to order and who owes the most.
+
+Profit is the selling price minus the average buying price at the time of sale. BolSetu asks for the
+buying price once, when a new item arrives. Sales with no known buying price are left out of profit,
+and the screen says how much was left out. Rent and other costs are not included.
+
+A new shop has nothing to show, so a button fills it with a made-up year. It is labelled as sample data.
+
+## Languages
+
+The shopkeeper can speak any of 11 languages at any time. The menu sets the language BolSetu answers
+in. The screen itself is in Hindi or English. A translated reply is used only if every number in it
+matches the original. Otherwise BolSetu answers in English.
 
 What keeps the khata right:
 
@@ -81,8 +106,9 @@ What keeps the khata right:
 - Ramesh ne 500 diye (it asks what the money was for)
 - Imran ne 2 kilo cheeni udhaar liya (moves the stock and the khata together)
 - Farida ne 250 ka udhaar liya (a new customer)
-- 5 kilo gud stock mein daalo (a new item)
+- 5 kilo gud stock mein daalo (a new item, so it asks what you paid)
 - Kya khatam ho raha hai?
+- Is mahine kitna munafa hua?
 - Pichli entry hatao
 
 ## Tests
@@ -90,12 +116,12 @@ What keeps the khata right:
     .venv\Scripts\pip install -r requirements-dev.txt
     .venv\Scripts\python -m pytest
 
-The tests never contact Sarvam. `python evaluate.py` scores 40 phrases against the real model.
-It shows the cost and asks first.
+The tests never contact Sarvam. `python evaluate.py` scores 46 phrases against the real model,
+and `python evaluate.py --voices` says one sentence in every language. Both show the cost and ask first.
 
 ## PostgreSQL
 
-Records go to a local SQLite file, `shop.db`, unless `DATABASE_URL` points to PostgreSQL:
+There is no database to set up. The app creates `shop.db`, a local SQLite file, by itself, unless `DATABASE_URL` points to PostgreSQL:
 
     pip install -r requirements-postgres.txt
     DATABASE_URL=postgresql://user:password@host/name
@@ -105,5 +131,5 @@ Records go to a local SQLite file, `shop.db`, unless `DATABASE_URL` points to Po
 ## Current limits
 
 This is a hackathon prototype with demo data. There is no login: a shop belongs to one browser.
-Spoken replies are in Hindi. Recordings go to Sarvam for transcription and are not stored by the app.
+Recordings go to Sarvam for transcription and are not stored by the app.
 Spoken replies are stored on the computer running the app. It is not accounting or tax software.

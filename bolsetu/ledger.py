@@ -4,6 +4,7 @@ The language model never reaches this code directly. The assistant builds an act
 checked ids and numbers, and post() runs it after the shopkeeper says yes.
 """
 import difflib
+import random
 from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import case, delete, func, select
@@ -15,13 +16,13 @@ UNIT_HI = {"kg": "किलो", "litre": "लीटर", "packet": "पैक�
 MAX_AMOUNT = 1_000_000
 MAX_QUANTITY = 100_000
 
-# name, Hindi name, unit, price, reorder level, opening stock
+# name, Hindi name, unit, selling price, buying price, reorder level, opening stock
 DEMO_PRODUCTS = [
-    ("Rice", "चावल", "kg", 60, 10, 40),
-    ("Dal", "दाल", "kg", 140, 5, 15),
-    ("Sugar", "चीनी", "kg", 45, 8, 25),
-    ("Oil", "तेल", "litre", 150, 5, 12),
-    ("Tea", "चाय", "packet", 40, 10, 6),
+    ("Rice", "चावल", "kg", 60, 48, 10, 40),
+    ("Dal", "दाल", "kg", 140, 115, 5, 15),
+    ("Sugar", "चीनी", "kg", 45, 38, 8, 25),
+    ("Oil", "तेल", "litre", 150, 128, 5, 12),
+    ("Tea", "चाय", "packet", 40, 32, 10, 6),
 ]
 DEMO_CUSTOMERS = [("Ramesh", "रमेश", 1200), ("Sunita", "सुनीता", 450), ("Imran", "इमरान", None)]
 
@@ -48,18 +49,20 @@ def create_demo_shop(db):
 
 
 def seed(db, shop_id, user_id):
-    for name, name_hi, unit, price, reorder, stock in DEMO_PRODUCTS:
+    for name, name_hi, unit, price, cost, reorder, stock in DEMO_PRODUCTS:
         product = Product(business_id=shop_id, name=name, name_hi=name_hi, unit=unit,
                           sale_price=price, reorder_level=reorder)
         db.add(product)
         db.flush()
-        _insert(db, shop_id, user_id, "add_stock", None, None, product.id, stock, opening=True)
+        _insert(db, shop_id, user_id, "add_stock", None, cost * stock, product.id, stock,
+                source="opening")
     for name, name_hi, owed in DEMO_CUSTOMERS:
         customer = Customer(business_id=shop_id, name=name, name_hi=name_hi)
         db.add(customer)
         db.flush()
         if owed:
-            _insert(db, shop_id, user_id, "credit_sale", customer.id, owed, None, None, opening=True)
+            _insert(db, shop_id, user_id, "credit_sale", customer.id, owed, None, None,
+                    source="opening")
 
 
 def reset(db, shop_id, user_id):
@@ -95,16 +98,30 @@ def customers(db, shop_id, customer_id=None):
 
 
 def products(db, shop_id, product_id=None):
+    costs = _buying_prices(db, shop_id)
     query = (select(Product, func.sum(InventoryMovement.change))
              .outerjoin(InventoryMovement, InventoryMovement.product_id == Product.id)
              .where(Product.business_id == shop_id).group_by(Product.id).order_by(Product.id))
     if product_id is not None:
         query = query.where(Product.id == product_id)
     return [{"id": p.id, "name": p.name, "name_hi": p.name_hi, "unit": p.unit,
-             "unit_hi": UNIT_HI[p.unit], "price": p.sale_price, "stock": stock or 0,
+             "unit_hi": UNIT_HI[p.unit], "price": p.sale_price,
+             "cost": costs.get(p.id), "stock": stock or 0,
              "reorder_level": p.reorder_level,
              "low": p.reorder_level is not None and (stock or 0) <= p.reorder_level}
             for p, stock in db.execute(query)]
+
+
+def _buying_prices(db, shop_id):
+    """Average price paid per unit, over every purchase whose price is known."""
+    rows = db.execute(
+        select(TransactionItem.product_id, func.sum(Transaction.amount),
+               func.sum(TransactionItem.quantity))
+        .join(Transaction, Transaction.id == TransactionItem.transaction_id)
+        .where(Transaction.business_id == shop_id, Transaction.type == "add_stock",
+               Transaction.status == "posted", Transaction.amount.is_not(None))
+        .group_by(TransactionItem.product_id))
+    return {product_id: round(int(paid) / quantity, 3) for product_id, paid, quantity in rows}
 
 
 def customer(db, shop_id, id_):
@@ -161,7 +178,7 @@ def daily_report(db, shop_id, day=None):
     start = datetime.combine(day, time(), IST).astimezone(timezone.utc).replace(tzinfo=None)
     totals = dict(db.execute(
         select(Transaction.type, func.sum(Transaction.amount))
-        .where(Transaction.business_id == shop_id, Transaction.number.is_not(None),
+        .where(Transaction.business_id == shop_id, Transaction.source != "opening",
                Transaction.status == "posted", Transaction.created_at >= start,
                Transaction.created_at < start + timedelta(days=1))
         .group_by(Transaction.type)).all())
@@ -259,19 +276,24 @@ def _create(db, shop_id, table, existing, fields):
     return row.id
 
 
-def _insert(db, shop_id, user_id, type_, customer_id, amount, product_id, quantity, opening=False):
+def _insert(db, shop_id, user_id, type_, customer_id, amount, product_id, quantity,
+            source="entry"):
     number = None
-    if not opening:
+    if source == "entry":
         number = 1 + (db.scalar(select(func.max(Transaction.number))
                                 .where(Transaction.business_id == shop_id)) or 0)
-    t = Transaction(business_id=shop_id, number=number, type=type_, customer_id=customer_id,
-                    amount=amount, created_by=user_id)
+    unit_cost = None
+    if product_id and type_ != "add_stock":
+        unit_cost = _buying_prices(db, shop_id).get(product_id)
+    t = Transaction(business_id=shop_id, number=number, source=source, type=type_,
+                    customer_id=customer_id, amount=amount, created_by=user_id)
     db.add(t)
     db.flush()
     if product_id:
         change = quantity if type_ == "add_stock" else -quantity
         db.add_all([
-            TransactionItem(transaction_id=t.id, product_id=product_id, quantity=quantity),
+            TransactionItem(transaction_id=t.id, product_id=product_id, quantity=quantity,
+                            unit_cost=unit_cost),
             InventoryMovement(business_id=shop_id, product_id=product_id, transaction_id=t.id,
                               change=change)])
         db.flush()
@@ -309,6 +331,69 @@ def _log(db, t, user_id, action, heard, before, after):
                     transaction_id=t.id, heard=heard, before=before, after=after))
 
 
+def add_sample_year(db, shop_id, user_id):
+    """Fill the reports with a made-up year, so they can be shown before a shop has history.
+
+    Goods bought equal goods sold and all credit is repaid, so today's stock and balances
+    do not change. Reset removes it.
+    """
+    lock(db, shop_id)
+    if has_sample(db, shop_id):
+        return
+    goods = [p for p in products(db, shop_id) if p["price"] and p["cost"]]
+    people = customers(db, shop_id)
+    if not goods or not people:
+        return
+    rng = random.Random(7)
+    today = datetime.now(IST).date()
+    first = today - timedelta(days=364)
+    rows = []  # (Transaction, product or None, quantity)
+
+    def add(day, type_, amount, product=None, quantity=None, person=None, hour=None):
+        moment = datetime.combine(day, time(hour or rng.randint(9, 20), rng.randint(0, 59)), IST)
+        rows.append((Transaction(
+            business_id=shop_id, source="sample", type=type_, amount=amount, created_by=user_id,
+            customer_id=person and person["id"],
+            created_at=moment.astimezone(timezone.utc).replace(tzinfo=None)), product, quantity))
+
+    for week in range(0, 364, 7):
+        sold = {}
+        for day in (first + timedelta(days=week + n) for n in range(7)):
+            busy = 1.5 if day.month in (10, 11) else 1.2 if day.weekday() >= 5 else 1
+            for _ in range(rng.randint(3, 5)):
+                p = rng.choice(goods)
+                quantity = max(1, round(rng.randint(2, 8) * busy))
+                sold[p["id"]] = sold.get(p["id"], 0) + quantity
+                if rng.random() < 0.25:
+                    person = rng.choice(people)
+                    add(day, "credit_sale", quantity * p["price"], p, quantity, person)
+                    left = (today - day).days - 1
+                    repaid = day + timedelta(days=rng.randint(min(3, left), min(25, left)))
+                    add(repaid, "repayment", quantity * p["price"], person=person, hour=21)
+                else:
+                    add(day, "sale", quantity * p["price"], p, quantity)
+        for p in goods:
+            if p["id"] in sold:
+                quantity = sold[p["id"]]
+                add(first + timedelta(days=week), "add_stock", round(quantity * p["cost"]), p,
+                    quantity, hour=8)
+    db.add_all(t for t, _, _ in rows)
+    db.flush()
+    for t, p, quantity in rows:
+        if p:
+            bought = t.type == "add_stock"
+            db.add_all([
+                TransactionItem(transaction_id=t.id, product_id=p["id"], quantity=quantity,
+                                unit_cost=None if bought else p["cost"]),
+                InventoryMovement(business_id=shop_id, product_id=p["id"], transaction_id=t.id,
+                                  change=quantity if bought else -quantity, created_at=t.created_at)])
+
+
+def has_sample(db, shop_id):
+    return db.scalar(select(Transaction.id).where(
+        Transaction.business_id == shop_id, Transaction.source == "sample").limit(1)) is not None
+
+
 # Formatting
 
 def local(moment):
@@ -321,6 +406,8 @@ def num(value):
 
 def inr(amount):
     """1234567 -> ₹12,34,567"""
+    if amount < 0:
+        return "-" + inr(-amount)
     s = str(int(amount))
     head, tail = s[:-3], s[-3:]
     groups = []

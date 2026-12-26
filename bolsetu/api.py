@@ -12,9 +12,10 @@ from pydantic import BaseModel, Field
 from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 
-from . import ai, assistant, config, db, ledger
+from . import ai, assistant, config, db, graph, ledger, reports
 from .db import session
-from .models import ConversationSession
+from .languages import LANGUAGES
+from .models import ConversationSession, User
 
 log = logging.getLogger("uvicorn.error")
 COOKIE = "bolsetu_session"
@@ -27,6 +28,14 @@ app = FastAPI(title="BolSetu", description="Voice-first khata for small shops.")
 
 class Text(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+
+
+class Speech(Text):
+    language: Literal[*LANGUAGES] = "hi-IN"
+
+
+class Language(BaseModel):
+    language: Literal[*LANGUAGES]
 
 
 class ActionId(BaseModel):
@@ -93,6 +102,23 @@ def start_session(response: Response, bolsetu_session: Annotated[Optional[str], 
 
 # Talking
 
+def language_of(shop):
+    with session() as s:
+        return s.get(User, shop.user_id).preferred_language
+
+
+def localised(shop, reply):
+    return ai.in_language(reply, language_of(shop))
+
+
+@app.post("/api/language")
+def set_language(shop: Shop, body: Language):
+    """The language BolSetu answers in. It understands all of them at any time."""
+    with session() as s:
+        s.get(User, shop.user_id).preferred_language = body.language
+    return {"ok": True}
+
+
 @app.post("/api/voice/transcribe")
 def transcribe(shop: Shop, audio: UploadFile = File(),
                seconds: float = Form(default=MAX_SECONDS, gt=0, le=MAX_SECONDS)):
@@ -111,10 +137,10 @@ def voice(shop: Shop, audio: UploadFile = File(),
           seconds: float = Form(default=MAX_SECONDS, gt=0, le=MAX_SECONDS)):
     text = transcribe(shop, audio, seconds)["text"]
     if not text:
-        return assistant.reply("answer", "आवाज़ नहीं आई, फिर से बोलिए।",
-                               "I could not hear you. Please try again.", heard="")
+        return localised(shop, assistant.reply(
+            "answer", "आवाज़ नहीं आई, फिर से बोलिए।", "I could not hear you. Please try again.", heard=""))
     try:
-        return {**assistant.handle(shop, text), "heard": text}
+        return {**graph.handle(shop, text, language_of(shop)), "heard": text}
     except (ApiError, httpx.HTTPError, ai.Unavailable) as exc:
         # The words were heard, so hand them back instead of making the shopkeeper repeat them.
         status, detail = sarvam_message(exc)
@@ -123,22 +149,22 @@ def voice(shop: Shop, audio: UploadFile = File(),
 
 @app.post("/api/assistant/message")
 def message(shop: Shop, body: Text):
-    return {**assistant.handle(shop, body.text), "heard": body.text}
+    return {**graph.handle(shop, body.text, language_of(shop)), "heard": body.text}
 
 
 @app.post("/api/actions/confirm")
 def confirm(shop: Shop, body: ActionId):
-    return assistant.confirm(shop, body.id)
+    return localised(shop, assistant.confirm(shop, body.id))
 
 
 @app.post("/api/actions/cancel")
 def cancel(shop: Shop, body: ActionId):
-    return assistant.cancel(shop, body.id)
+    return localised(shop, assistant.cancel(shop, body.id))
 
 
 @app.post("/api/speak")
-def speak(shop: Shop, body: Text):
-    return Response(ai.speak(body.text), media_type="audio/wav")
+def speak(shop: Shop, body: Speech):
+    return Response(ai.speak(body.text, body.language), media_type="audio/wav")
 
 
 # Reading the records
@@ -149,7 +175,10 @@ def state(shop: Shop):
     with session() as s:
         id_ = shop.business_id
         return {"customers": ledger.customers(s, id_), "products": ledger.products(s, id_),
-                "recent": ledger.transactions(s, id_, limit=6), "today": ledger.daily_report(s, id_)}
+                "recent": ledger.transactions(s, id_, limit=6), "today": ledger.daily_report(s, id_),
+                "language": s.get(User, shop.user_id).preferred_language,
+                "languages": [{"code": code, "name": name, "yes": yes, "no": no}
+                              for code, (name, _, yes, no) in LANGUAGES.items()]}
 
 
 @app.get("/api/products")
@@ -175,7 +204,7 @@ def transactions(shop: Shop, customer_id: Optional[int] = None,
 @app.post("/api/transactions/{transaction_id}/undo")
 def undo(shop: Shop, transaction_id: int):
     """Asks for a yes, like any other change. Nothing is undone until it is confirmed."""
-    return assistant.undo(shop, transaction_id)
+    return localised(shop, assistant.undo(shop, transaction_id))
 
 
 @app.get("/api/reports/daily")
@@ -188,6 +217,30 @@ def daily(shop: Shop, day: Optional[date] = None):
 def low_stock(shop: Shop):
     with session() as s:
         return ledger.low_stock(s, shop.business_id)
+
+
+@app.get("/api/reports/{period}")
+def period_report(shop: Shop, period: Literal["today", "week", "month", "year"],
+                  offset: int = Query(default=0, ge=-60, le=0)):
+    """Sales, profit, credit and repayments. Offset -1 is the period before this one."""
+    with session() as s:
+        return reports.report(s, shop.business_id, period, offset)
+
+
+@app.post("/api/reports/{period}/read")
+def read_report(shop: Shop, period: Literal["today", "week", "month", "year"],
+                offset: int = Query(default=0, ge=-60, le=0)):
+    """The report's summary in the shopkeeper's language, ready to be spoken."""
+    r = period_report(shop, period, offset)
+    return localised(shop, assistant.reply("answer", r["say"], r["say_en"]))
+
+
+@app.post("/api/demo/sample-year")
+def sample_year(shop: Shop):
+    """Add a made-up year of entries, so the reports have something to show."""
+    with session() as s:
+        ledger.add_sample_year(s, shop.business_id, shop.user_id)
+    return {"ok": True}
 
 
 @app.get("/api/audit")

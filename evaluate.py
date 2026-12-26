@@ -1,21 +1,26 @@
-"""Score how well BolSetu understands 40 shop phrases.
+"""Score how well BolSetu understands a set of shop phrases in several languages.
 
     python evaluate.py             shows the estimated cost and asks before spending credits
     python evaluate.py --practice  free, scores the keyword matcher used in practice mode
+    python evaluate.py --voices    says one sentence in all 11 languages, saved in voices/
 
 This tests understanding of written phrases. It does not test speech recognition.
 """
 import json
 import sys
 
+from sarvamai.core.api_error import ApiError
+
 from bolsetu import ai, config, db, ledger
 from bolsetu.intents import Request
+from bolsetu.languages import LANGUAGES
 
 PHRASES = json.loads((config.ROOT / "tests" / "phrases.json").read_text(encoding="utf-8"))
 CUSTOMERS = [{"id": i, "name": name, "name_hi": hi}
              for i, (name, hi, _) in enumerate(ledger.DEMO_CUSTOMERS, 1)]
 PRODUCTS = [{"id": i, "name": p[0], "name_hi": p[1], "unit": p[2]}
             for i, p in enumerate(ledger.DEMO_PRODUCTS, 1)]
+VOICE_SENTENCE = "Add ₹500 credit to Ramesh's khata?"
 CREDITS_PER_PHRASE = 0.02  # About 1,500 tokens in and 100 out, rounded up.
 
 
@@ -26,17 +31,40 @@ def simplify(req: Request):
     return got
 
 
+def ask_first(what, credits):
+    print(f"{what} and uses about {credits:.1f} credits.")
+    if input("Type yes to continue: ").strip().lower() != "yes":
+        raise SystemExit("Nothing was sent.")
+
+
+def voices():
+    folder = config.ROOT / "voices"
+    folder.mkdir(exist_ok=True)
+    hindi = {"say": "रमेश के खाते में ₹500 का उधार लिख दूँ?", "say_en": VOICE_SENTENCE}
+    for code in LANGUAGES:
+        reply = ai.in_language(hindi, code)
+        if reply["say_language"] != code:
+            print("MISS", code, "was not translated")
+            continue
+        try:
+            (folder / f"{code}.wav").write_bytes(ai.speak(reply["say"], code))
+            print("ok  ", code, reply["say"])
+        except ApiError as exc:
+            print("MISS", code, exc.status_code, exc.body)
+
+
 def main():
     if "--practice" in sys.argv:
         config.MODE = "practice"
     elif config.MODE != "live":
         raise SystemExit("Practice mode is on. Set BOLSETU_MODE=live in .env, or add --practice.")
-    else:
-        print(f"This sends {len(PHRASES)} phrases to Sarvam and uses about "
-              f"{len(PHRASES) * CREDITS_PER_PHRASE:.2f} credits.")
-        if input("Type yes to continue: ").strip().lower() != "yes":
-            raise SystemExit("Nothing was sent.")
     db.init()
+    if "--voices" in sys.argv:
+        ask_first(f"This says one sentence in {len(LANGUAGES)} languages",
+                  len(VOICE_SENTENCE) * (0.002 * len(LANGUAGES) + 0.002 * (len(LANGUAGES) - 2)))
+        return voices()
+    if config.MODE == "live":
+        ask_first(f"This sends {len(PHRASES)} phrases to Sarvam", len(PHRASES) * CREDITS_PER_PHRASE)
 
     intents = correct = 0
     for phrase in PHRASES:
