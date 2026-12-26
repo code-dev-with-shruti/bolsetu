@@ -104,7 +104,8 @@ frontend/
 docs/               the video, and how it works in detail
 ```
 
-Read more in [how BolSetu works, in detail](docs/details.md).
+Read more in [how BolSetu works, in detail](docs/details.md), or open the [backend](backend/README.md)
+and [frontend](frontend/README.md) folders.
 
 ## Current limits
 
