@@ -1,4 +1,4 @@
-"""The web API."""
+"""The web API: every address the page calls. It also serves the page itself."""
 import hashlib
 import logging
 import mimetypes

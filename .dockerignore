@@ -1,3 +1,4 @@
+# Kept out of the container image: secrets, local data, and what the running app does not need.
 .env
 .git
 .venv

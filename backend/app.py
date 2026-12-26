@@ -1,4 +1,4 @@
-"""Start BolSetu: python backend/app.py"""
+"""Start BolSetu from the main folder: python backend/app.py"""
 import uvicorn
 
 from bolsetu import config

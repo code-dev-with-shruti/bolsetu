@@ -1,3 +1,4 @@
+# Never commit keys, a shop's records, or files Python makes.
 .env
 .venv/
 __pycache__/

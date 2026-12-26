@@ -5,6 +5,7 @@
     python -m tools.evaluate --voices    says one sentence in all 11 languages, saved in your BolSetu folder
 
 This tests understanding of written phrases. It does not test speech recognition.
+The phrases are in tests/phrases.json.
 """
 import json
 import sys
