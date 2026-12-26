@@ -20,6 +20,11 @@ from .models import AuditLog, Business, Customer, CustomerAnswer, Transaction, n
 NOT_RIGHT = {"kn-IN": "ಇಲ್ಲ", "ml-IN": "അല്ല", "ta-IN": "இல்லை", "te-IN": "కాదు"}
 
 
+def buttons(code):
+    _, _, yes, no = LANGUAGES.get(code, LANGUAGES["hi-IN"])
+    return yes, NOT_RIGHT.get(code, no)
+
+
 def _entry(db, shop, transaction_id):
     row = db.execute(
         select(Transaction, Customer).join(Customer, Customer.id == Transaction.customer_id)
@@ -63,10 +68,9 @@ def ask(shop, transaction_id, language):
             row = CustomerAnswer(transaction_id=transaction_id)
             db.add(row)
         row.language, row.asked, row.answer = question["say_language"], question["say"], None
-    _, _, yes, no = LANGUAGES[question["say_language"]]
+    yes, no = buttons(question["say_language"])
     return {**question, "say_hi": hi, "customer": c.name, "customer_hi": c.name_hi,
-            "transaction_id": transaction_id, "yes": yes,
-            "no": NOT_RIGHT.get(question["say_language"], no)}
+            "transaction_id": transaction_id, "yes": yes, "no": no}
 
 
 def language(shop, transaction_id):

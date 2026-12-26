@@ -130,11 +130,12 @@ def localised(shop, reply):
     return ai.in_language(reply, language_of(shop))
 
 
-def remember(shop, said, reply=None):
+def remember(shop, said, reply=None, speaker="shopkeeper"):
     """Save one exchange, so the conversation is still there after a restart."""
     with session() as s:
-        s.add(Message(session_id=shop.id, speaker="shopkeeper", text=said))
-        s.flush()
+        if said:
+            s.add(Message(session_id=shop.id, speaker=speaker, text=said))
+            s.flush()
         if reply:
             s.add(Message(session_id=shop.id, speaker="bolsetu", text=reply["say"],
                           text_en=reply["say_en"], status=reply["status"]))
@@ -224,7 +225,8 @@ def cancel(shop: Shop, body: ActionId):
 
 @app.post("/api/transactions/{transaction_id}/ask-customer")
 def ask_customer(shop: Shop, transaction_id: int, body: Language):
-    return agreement.ask(shop, transaction_id, body.language)
+    reply = agreement.ask(shop, transaction_id, body.language)
+    return remember(shop, None, reply if "say_language" in reply else localised(shop, reply))
 
 
 @app.post("/api/transactions/{transaction_id}/customer-voice")
@@ -232,14 +234,17 @@ def customer_voice(shop: Shop, transaction_id: int, audio: UploadFile = File(),
                    seconds: float = Form(default=MAX_SECONDS, gt=0, le=MAX_SECONDS)):
     # The language is known here, which helps with an answer of one short word.
     text = hear(shop, audio, seconds, agreement.language(shop, transaction_id))
-    reply = agreement.hear(shop, transaction_id, text)
-    return {**localised(shop, reply), "heard": text}
+    reply = localised(shop, agreement.hear(shop, transaction_id, text))
+    return {**remember(shop, text, reply, "customer"), "heard": text}
 
 
 @app.post("/api/transactions/{transaction_id}/customer-answer")
 def customer_answer(shop: Shop, transaction_id: int, body: Agreed):
     """The customer tapped yes or no instead of speaking."""
-    return localised(shop, agreement.answer(shop, transaction_id, body.agreed, "Tapped the button"))
+    yes, no = agreement.buttons(agreement.language(shop, transaction_id))
+    said = yes if body.agreed else no
+    reply = localised(shop, agreement.answer(shop, transaction_id, body.agreed, f"Tapped {said}"))
+    return {**remember(shop, said, reply, "customer"), "heard": said}
 
 
 @app.post("/api/speak")
@@ -286,7 +291,7 @@ def transactions(shop: Shop, customer_id: Optional[int] = None,
 @app.post("/api/transactions/{transaction_id}/undo")
 def undo(shop: Shop, transaction_id: int):
     """Asks for a yes, like any other change. Nothing is undone until it is confirmed."""
-    return localised(shop, assistant.undo(shop, transaction_id))
+    return remember(shop, None, localised(shop, assistant.undo(shop, transaction_id)))
 
 
 @app.post("/api/costs")

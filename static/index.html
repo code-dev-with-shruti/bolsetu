@@ -41,7 +41,7 @@
 
   main { max-width:1288px; margin:0 auto; padding:24px; display:grid; gap:24px; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:start; }
   section { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding:22px 24px; }
-  .left { display:grid; gap:24px; }
+  .left { position:sticky; top:24px; }
 
   .talk { padding:0; overflow:hidden; }
   #scene { scroll-margin:24px; display:block; width:100%; height:auto; background:var(--gold); }
@@ -55,12 +55,20 @@
   #scene[data-state=agreed] .way { stroke:var(--green); stroke-dasharray:none; }
   #scene[data-state=disputed] .way { stroke:var(--red); stroke-dasharray:14 12; }
   #scene text { font-family:var(--title); font-weight:700; text-anchor:middle; }
-  .words { padding:18px 24px 22px; display:grid; gap:14px; }
-  .heard { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  /* One conversation: what was said, the entry being talked about, then the box to speak or type in. */
+  .talk { display:flex; flex-direction:column; height:clamp(600px, calc(100vh - 120px), 900px); }
+  #scene { flex:none; }
+  #chat { flex:1; overflow-y:auto; padding:16px 20px; display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
+  #history { display:contents; }
+  #history div, #heard { max-width:85%; padding:7px 14px; border-radius:16px 16px 16px 4px; background:#f6f1f1; overflow-wrap:anywhere; }
+  #history .shopkeeper, #history .customer, #heard { align-self:flex-end; border-radius:16px 16px 4px 16px; background:var(--red); color:#fff; }
+  #history .customer, .they #heard { background:#1f5fa8; }
+  #history time, .who { display:block; font-size:13px; opacity:.8; }
+  .heard { align-self:stretch; display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
   .heard:has(#heard:empty) { display:none; }
-  .who { font-size:15px; color:var(--soft); }
-  #heard { font-size:20px; background:var(--wash); border-radius:14px 14px 14px 3px; padding:3px 14px; overflow-wrap:anywhere; }
-  #say { font-size:30px; font-weight:700; line-height:1.25; overflow-wrap:anywhere; }
+  #heard { font-size:19px; }
+  #reply { align-self:stretch; }
+  #say { font-size:27px; font-weight:700; line-height:1.25; overflow-wrap:anywhere; }
   #reply.saved #say, #reply.agreed #say { color:var(--green); }
   #sayEn { color:var(--soft); margin-top:2px; }
   #saying { font-size:15px; color:var(--red-dark); margin-top:4px; }
@@ -69,21 +77,27 @@
   #choice button { min-height:62px; border-radius:14px; font:700 24px/1 var(--title); display:flex; align-items:center; justify-content:center; gap:10px; }
   #choice svg { width:26px; height:26px; flex:none; }
   #yes { background:var(--green); } #yes, #yes * { color:#fff; } #no { background:var(--wash); color:var(--red-dark); }
-  #bridge { background:var(--gold-pale); border-radius:14px; padding:14px 16px; }
+  #bridge { align-self:stretch; background:var(--gold-pale); border-radius:14px; padding:14px 16px; }
   #bridge p { margin:0 0 10px; font-weight:600; font-size:18px; }
   #bridge div { display:flex; gap:10px; flex-wrap:wrap; } #bridge select { flex:1 1 130px; }
   .main-button { background:var(--red); color:#fff; font-weight:600; border-radius:10px; padding:8px 18px; }
   .plain { padding:8px 16px; border-radius:10px; background:var(--wash); color:var(--red-dark); font-weight:600; justify-self:start; }
-  .mic { display:flex; align-items:center; gap:18px; }
-  #mic { flex:none; width:92px; height:92px; border-radius:50%; background:var(--red); color:#fff; display:grid; place-items:center; box-shadow:0 0 0 7px var(--wash); }
-  #mic:hover { background:var(--red-dark); }
+  .composer { padding:10px 16px 16px; border-top:1px solid var(--rule); }
+  .hint { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 14px; padding:0 6px 8px; }
+  #status { font:700 19px/1.3 var(--title); }
+  #examples { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+  #examples p { margin:0; color:var(--soft); }
+  form { display:flex; gap:8px; }
+  #typed { align-items:center; border:2px solid #d9b8bd; border-radius:40px; padding:6px 6px 6px 8px; }
+  #typed:focus-within { border-color:var(--red); }
+  #typed input { flex:1; border:0; outline:0; background:none; font-size:18px; }
+  #mic, #send { flex:none; width:60px; height:60px; border-radius:50%; background:var(--red); color:#fff; display:grid; place-items:center; padding:0; }
+  #mic svg, #send svg { display:block; width:32px; height:32px; }
+  #mic:hover, #send:hover { background:var(--red-dark); }
   #mic:disabled { cursor:wait; background:#8d7378; opacity:1; }
+  #typed:has(#mic.on) { border-color:var(--green); }
   #mic.on { background:var(--green); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 0% { box-shadow:0 0 0 0 #14713f88 } 100% { box-shadow:0 0 0 24px #14713f00 } }
-  #status { font:700 22px/1.25 var(--title); }
-  .say-this { color:var(--soft); font-size:15px; margin-top:3px; }
-  .say-this button { background:none; min-height:0; padding:0; text-align:left; text-decoration:underline; text-underline-offset:3px; color:var(--red-dark); }
-  form { display:flex; gap:8px; } form input { flex:1; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 #14713f88 } 100% { box-shadow:0 0 0 18px #14713f00 } }
 
   .book { padding:0; overflow:hidden; }
   .book h2 { padding:16px 20px 6px 64px; margin:0; color:var(--red-dark); }
@@ -101,10 +115,6 @@
   .line.changed { animation:mark 4s ease-out; }
   @keyframes mark { 0%, 60% { background:#ffe28c } 100% { background:transparent } }
   .empty { color:var(--soft); padding:9px 20px 12px 64px; }
-  #history { max-height:360px; overflow-y:auto; }
-  #history div { padding:7px 14px; border-radius:14px 14px 14px 3px; margin:0 0 8px; max-width:85%; width:fit-content; background:#f6f1f1; }
-  #history .shopkeeper { margin-left:auto; background:var(--wash); border-radius:14px 14px 3px 14px; }
-  #history time { display:block; font-size:13px; color:var(--soft); }
 
   #board { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
   .wide { grid-column:1/-1; }
@@ -141,13 +151,13 @@
 
   @media (max-width:1080px) { header p { display:none; } nav { margin-left:auto; } }
   @media (max-width:860px) {
+    .left { position:static; }
     main, #board { grid-template-columns:minmax(0,1fr); padding:14px; gap:16px; }
-    .left { display:contents; } .talk { order:1; } .book { order:2; } .left > :last-child { order:3; }
     header { padding:8px 14px 14px; } h1 { font-size:26px; flex:1; } h1 svg { width:34px; height:34px; }
     nav { position:fixed; z-index:5; inset:auto 0 0; background:#fff; border-top:1px solid var(--rule); padding:6px 14px calc(6px + env(safe-area-inset-bottom)); gap:10px; }
     nav button { flex:1; justify-content:center; color:var(--soft); min-height:50px; } nav button[aria-pressed=true] { background:var(--red); color:#fff; }
     body { padding-bottom:calc(66px + env(safe-area-inset-bottom)); }
-    .words { padding:14px 16px 18px; } section { padding:18px 16px; } #say { font-size:26px; }
+    .talk { height:calc(100dvh - 190px); min-height:520px; } #chat { padding:12px 14px; } .composer { padding:8px 10px 10px; } section { padding:18px 16px; } #say { font-size:23px; } #choice button { min-height:56px; font-size:21px; }
     .hero { grid-template-columns:1fr 1fr; } .hero > div:nth-child(even) { border-left:0; } .hero > :first-child { grid-column:1/-1; grid-row:auto; } .hero b { font-size:24px; } .hero > div { padding:12px 16px; }
     .told { padding:16px; } #back { margin-left:0; } .bar [data-period] { flex:1 1 28%; } .when { flex:1; }
   }
@@ -179,25 +189,27 @@
       <g><path d="M0 0h680v20H0z" fill="#fff"/><path id="awning" fill="#a81530"/><path id="awningWhite" fill="#fff"/></g>
       <text id="shopLanguage" x="182" y="228" font-size="19" fill="#fff"></text><text id="theirLanguage" x="500" y="228" font-size="19" fill="#fff"></text>
     </svg>
-    <div class="words">
-      <div class="heard"><span class="who" id="who" data-t="youSaid"></span><span id="heard"></span></div>
+    <div id="chat">
+      <div id="history"></div>
+      <div class="heard"><span class="who" id="who" data-t="theySaid" hidden></span><span id="heard"></span></div>
       <div id="reply" aria-live="polite">
         <div id="say"></div>
         <div id="sayEn"></div>
         <div id="saying"></div>
         <div id="choice" hidden><button type="button" id="yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 6L20 6"/></svg><span></span></button><button type="button" id="no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span></span></button></div>
       </div>
+      <div id="examples" hidden><p data-t="sayThis"></p></div>
       <div id="bridge" hidden><p id="bridgeText"></p><div><select id="theirs" data-label="theirLanguage"></select><button type="button" class="main-button" id="askThem" data-t="askThem"></button></div></div>
       <button type="button" class="plain" id="undoIt" data-t="undoIt" hidden></button>
       <button type="button" class="plain" id="skip" data-t="skip" hidden></button>
-      <div class="mic">
-        <button id="mic" type="button" aria-label="Start speaking"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/></svg></button>
-        <div><div id="status" role="status"></div><div class="say-this" id="sayThis"><span data-t="sayThis"></span> <button type="button" id="example"></button></div></div>
-      </div>
-      <form id="typed"><input id="text" maxlength="500" aria-label="Type instead"><button class="plain" data-t="send"></button></form>
     </div>
-  </section>
-  <section><h2 data-t="history"></h2><div id="history"></div></section></div>
+    <div class="composer">
+      <div class="hint"><div id="status" role="status"></div></div>
+      <form id="typed"><input id="text" maxlength="500" autocomplete="off" aria-label="Type instead">
+        <button id="send" data-label="send" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
+        <button id="mic" type="button" aria-label="Start speaking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button></form>
+    </div>
+  </section></div>
   <section class="book">
     <div><h2 data-t="credit"></h2><div id="customers"></div></div>
     <div><h2 data-t="saved"></h2><div id="recent"></div></div>
@@ -236,15 +248,15 @@ const inr = n => "₹" + Number(n).toLocaleString("en-IN");
 // Hindi for Hindi, and in English for every other language.
 const TEXT = {
   en: { name:"BolSetu", tagline:"Just speak. Your khata writes itself.", reset:"Reset demo data", khata:"Khata", board:"Dashboard",
-    youSaid:"You said", hello:"Hello! What should I write down?", tap:"Tap and speak", listening:"Listening. Tap when you finish.",
+    hello:"Hello! What should I write down?", tap:"Tap and speak", listening:"Listening. Tap when you finish.",
     writing:"Writing it down…", saving:"Saving…", cancelling:"Cancelling…", mic:"Allow the microphone for this page, then tap again.",
-    send:"Send", type:"Or type here", sayThis:"Try:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", credit:"Credit (udhaar)", stock:"Stock", saved:"Saved entries",
+    send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", credit:"Credit (udhaar)", stock:"Stock", saved:"Saved entries",
     none:"Nothing saved yet.", undone:"undone", speaking:"Speaking with Sarvam Bulbul v4", noVoice:"No voice: ",
     week:"Week", month:"Month", year:"Year", profit:"Profit on goods", sales:"Sales", given:"Credit given", repaid:"Credit repaid",
     bought:"Goods bought", net:"Profit after costs", costs:"Costs", costsTitle:"Shop costs", costKind:"Kind of cost", costName:"For what? (optional)", costNameMust:"For what?", amount:"Amount ₹", add:"Add", total:"Total", noCosts:"No costs recorded in this period.",
     makes:"I make what I sell, such as tea or snacks. Count the full sale as earnings, and enter raw materials as costs.",
-    history:"Conversation", bridge:c => `Now let ${c} agree too, in their own language.`, theirLanguage:"Customer's language", askThem:"Ask the customer",
-    theySpeak:c => `${c}, tap and say yes or no`, theySaid:"Customer said", skip:"Not now", undoIt:"Undo this entry", agreed:"Both agreed", disputed:"Customer disagrees", agreedShare:v => `${v} agreed by both`, noHistory:"What you say is kept here.", before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
+    bridge:c => `Now let ${c} agree too, in their own language.`, theirLanguage:"Customer's language", askThem:"Ask the customer",
+    theySpeak:c => `${c}, tap and say yes or no`, theySaid:"Customer said", skip:"Not now", undoIt:"Undo this entry", agreed:"Both agreed", disputed:"Customer disagrees", agreedShare:v => `${v} agreed by both`, before:{week:"vs same days last week", month:"vs same days last month", year:"vs same time last year"},
     beforePast:"vs the one before", read:"Read it to me", salesChart:"Sales", cash:"Cash", onCredit:"On credit",
     profitChart:"Profit on goods, and costs",
     creditChart:"Credit given and repaid", tips:"What to do next", noTips:"Tips appear once there are entries.", items:"What sold",
@@ -255,15 +267,15 @@ const TEXT = {
     units:{kg:"kg", litre:"litre", packet:"packet", piece:"piece"},
     entry:{ credit_sale:(w, g) => `${w}, credit${g ? ", " + g : ""}`, repayment:w => `${w}, repaid`, sale:(w, g) => g ? `Sold ${g}` : "Cash sales", add_stock:(w, g) => `Stock in, ${g}` } },
   hi: { name:"बोलसेतु", tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"हिसाब",
-    youSaid:"आपने कहा", hello:"नमस्ते! बोलिए, क्या लिखना है?", tap:"दबाकर बोलिए", listening:"सुन रही हूँ। बोलने के बाद दबाइए।",
+    hello:"नमस्ते! बोलिए, क्या लिखना है?", tap:"दबाकर बोलिए", listening:"सुन रही हूँ। बोलने के बाद दबाइए।",
     writing:"लिख रही हूँ…", saving:"सेव हो रहा है…", cancelling:"रद्द हो रहा है…", mic:"इस पेज को माइक की इजाज़त दीजिए, फिर दबाइए।",
-    send:"भेजें", type:"या यहाँ लिखिए", sayThis:"जैसे:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", credit:"उधार खाता", stock:"स्टॉक", saved:"लिखी हुई एंट्री",
+    send:"भेजें", type:"या यहाँ लिखिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", credit:"उधार खाता", stock:"स्टॉक", saved:"लिखी हुई एंट्री",
     none:"अभी कुछ नहीं लिखा।", undone:"हटाई गई", speaking:"Sarvam Bulbul v4 की आवाज़", noVoice:"आवाज़ नहीं आई: ",
     week:"हफ़्ता", month:"महीना", year:"साल", profit:"सामान पर मुनाफ़ा", sales:"बिक्री", given:"उधार दिया", repaid:"उधार वापस आया",
     bought:"सामान खरीदा", net:"खर्च के बाद मुनाफ़ा", costs:"खर्च", costsTitle:"दुकान का खर्च", costKind:"किस तरह का खर्च", costName:"किस चीज़ का? (ज़रूरी नहीं)", costNameMust:"किस चीज़ का?", amount:"रकम ₹", add:"जोड़ें", total:"कुल", noCosts:"इस समय में कोई खर्च नहीं लिखा।",
     makes:"मैं जो बेचता हूँ वह खुद बनाता हूँ, जैसे चाय या नाश्ता। पूरी बिक्री कमाई में गिनो, और कच्चा माल खर्च में लिखूँगा।",
-    history:"बातचीत", bridge:c => `अब ${c} से भी, उनकी अपनी भाषा में, हाँ कहलवाइए।`, theirLanguage:"ग्राहक की भाषा", askThem:"ग्राहक से पूछो",
-    theySpeak:c => `${c}, दबाकर हाँ या नहीं बोलिए`, theySaid:"ग्राहक ने कहा", skip:"अभी नहीं", undoIt:"यह एंट्री हटाओ", agreed:"दोनों की हाँ", disputed:"ग्राहक सहमत नहीं", agreedShare:v => `${v} पर दोनों की हाँ`, noHistory:"आप जो कहेंगे, वह यहाँ सहेजा जाएगा।", before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
+    bridge:c => `अब ${c} से भी, उनकी अपनी भाषा में, हाँ कहलवाइए।`, theirLanguage:"ग्राहक की भाषा", askThem:"ग्राहक से पूछो",
+    theySpeak:c => `${c}, दबाकर हाँ या नहीं बोलिए`, theySaid:"ग्राहक ने कहा", skip:"अभी नहीं", undoIt:"यह एंट्री हटाओ", agreed:"दोनों की हाँ", disputed:"ग्राहक सहमत नहीं", agreedShare:v => `${v} पर दोनों की हाँ`, before:{week:"पिछले हफ़्ते के इन्हीं दिनों से", month:"पिछले महीने के इन्हीं दिनों से", year:"पिछले साल इस समय से"},
     beforePast:"उससे पहले से", read:"पढ़कर सुनाओ", salesChart:"बिक्री", cash:"नकद", onCredit:"उधार",
     profitChart:"सामान पर मुनाफ़ा और खर्च",
     creditChart:"उधार दिया और वापस आया", tips:"अब क्या करें", noTips:"एंट्री होने पर सुझाव यहाँ दिखेंगे।", items:"क्या बिका",
@@ -280,6 +292,8 @@ const named = x => hindi() ? x.name_hi : x.name;
 let recorder, stopTimer, pendingId, saved, asking, amount, seen = {}, turn = 0;
 const player = new Audio();
 const rupees = text => text.match(/₹[\d,]+/)?.[0];
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
 
 async function api(path, body) {
   const options = body === undefined ? {} : body instanceof FormData ? { method: "POST", body }
@@ -358,7 +372,7 @@ async function refresh() {
   language = s.language; languages = s.languages;
   kinds = s.costs; people = s.customers;
   translateScreen();
-  showHistory(talk);
+  showHistory(talk, s.recent);
   const nameOf = (rows, name) => named(rows.find(x => x.name === name) || { name, name_hi: name });
   const measure = (n, unit) => `${n} ${T.units[unit]}`;
   lines("customers", s.customers.map((c, i) => ({ key: "c" + c.id, icon: face(c, i), label: named(c), value: inr(c.balance) })), T.none);
@@ -371,30 +385,49 @@ async function refresh() {
       value: undone ? T.undone : t.amount ? inr(t.amount) : "",
       ask: t.customer && !undone && t.customer_answer !== "agreed" && (() => {
         offer(t);
-        $("bridge").scrollIntoView({ block: "center" });
+        $("scene").scrollIntoView({ block: "nearest" });
+        toEnd();
         $("theirs").focus();
       }) };
   }), T.none);
 }
 
-function showHistory({ messages, pending_id }) {
-  const last = messages.at(-1);
+function showHistory({ messages, pending_id }, recent) {
+  let last = messages.at(-1);
+  $("examples").hidden = !!last;
   if (!turn && last?.speaker === "bolsetu") {  // The page was just opened: carry on where it stopped.
-    $("heard").textContent = messages.at(-2)?.text ?? "";
+    const before = messages.at(-2);
+    $("heard").textContent = before && before.speaker !== "bolsetu" ? before.text : "";
+    theirs(before?.speaker === "customer");
     $("say").textContent = last.text;
     $("sayEn").textContent = last.text === last.text_en ? "" : last.text_en;
     $("reply").className = last.status;
     pendingId = pending_id;
     $("choice").hidden = !pending_id;
     if (pending_id) scene("confirm", rupees(last.text_en));
+    if (last.status === "ask") offer(recent.find(t => t.customer && t.status === "posted" && !t.customer_answer));
+  }
+  // The latest exchange is shown larger below, with its buttons, so it is left out here.
+  if (last?.speaker === "bolsetu" && last.text === $("say").textContent) {
+    messages.pop();
+    last = messages.at(-1);
+    if (last && last.speaker !== "bolsetu" && last.text === $("heard").textContent) messages.pop();
   }
   const when = new Intl.DateTimeFormat(hindi() ? "hi-IN" : "en-IN", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit" });
-  $("history").replaceChildren(...(messages.length ? messages.map(m => {
+  $("history").replaceChildren(...messages.map(m => {
     const box = el("div", m.text, m.speaker);
-    box.append(el("time", when.format(new Date(m.at))));
+    box.append(el("time", (m.speaker === "customer" ? T.customer + ", " : "") + when.format(new Date(m.at))));
     return box;
-  }) : [el("p", T.noHistory)]));
-  $("history").scrollTop = $("history").scrollHeight;
+  }));
+  toEnd();
+}
+
+const toEnd = () => { $("chat").scrollTop = $("chat").scrollHeight; };
+
+// Whether the words on the right were the customer's.
+function theirs(yes) {
+  $("who").hidden = !yes;
+  $("who").parentNode.classList.toggle("they", yes);
 }
 
 function costForm() {
@@ -425,7 +458,6 @@ function translateScreen() {
   }
   $("language").value = language;
   $("sceneName").textContent = T.scene;
-  $("example").textContent = "Ramesh ne 500 ka udhaar liya";
   if (!turn) { $("say").textContent = T.hello; $("status").textContent = T.tap; scene("idle"); }
 }
 
@@ -447,7 +479,7 @@ async function speak(text, spoken, where = "saying") {
 function hush() { turn++; player.pause(); $("saying").textContent = $("readStatus").textContent = ""; }
 
 function show(r) {
-  if (r.heard !== undefined) $("heard").textContent = r.heard;
+  $("heard").textContent = r.heard ?? "";  // A tapped yes or no is already in the conversation above.
   $("say").textContent = r.say;
   $("sayEn").textContent = r.status === "ask" && hindi() ? r.say_hi : r.say === r.say_en ? "" : r.say_en;
   $("reply").className = r.status;
@@ -474,8 +506,7 @@ function offer(t) {
 // While the customer is being asked, the mic and the yes and no buttons belong to them.
 function whoseTurn(answered) {
   $("skip").hidden = !asking;
-  $("sayThis").hidden = !!asking;
-  $("who").textContent = asking || answered ? T.theySaid : T.youSaid;
+  theirs(!!asking || answered);
   if (asking) { choices(asking); }
   status(asking ? T.theySpeak(customerName(asking.customer)) : T.tap);
 }
@@ -496,9 +527,10 @@ async function run(label, path, body) {
     else if (r.status === "confirm") amount = rupees(r.say_en);
     else if (!["ask", "agreed", "disputed", "unclear"].includes(r.status)) amount = null;
     scene(asking ? "ask" : r.status, amount);
+    toEnd();
     $("scene").scrollIntoView({ block: "nearest" });
   } catch (e) {
-    if (e.heard) $("text").value = e.heard;  // Heard but not understood: ready to send again.
+    if (e.heard) { $("text").value = e.heard; typing(); }  // Heard but not understood: ready to send again.
     status(e.message);
   }
 }
@@ -535,18 +567,25 @@ $("yes").onclick = () => asking ? theyAnswer(true) : run(T.saving, "/api/actions
 $("no").onclick = () => asking ? theyAnswer(false) : run(T.cancelling, "/api/actions/cancel", { id: pendingId });
 $("askThem").onclick = () => run(T.writing, `/api/transactions/${saved.id}/ask-customer`, { language: $("theirs").value });
 $("skip").onclick = () => { hush(); asking = null; $("choice").hidden = true; whoseTurn(); scene("idle"); };
-$("example").onclick = () => { $("text").value = $("example").textContent; $("text").focus(); };
+for (const text of ["Ramesh ne 500 ka udhaar liya", "5 kilo chawal becha", "Kya khatam ho raha hai?"]) {
+  const button = el("button", text, "plain");
+  button.type = "button";
+  button.onclick = () => { $("text").value = text; $("text").focus(); typing(); };
+  $("examples").append(button);
+}
+// One button, as in a chat: a mic while the box is empty, an arrow once there are words.
+const typing = () => { $("send").hidden = !$("text").value.trim(); $("mic").hidden = !$("send").hidden; };
+$("text").oninput = typing;
 $("typed").onsubmit = e => {
   e.preventDefault();
   const text = $("text").value.trim();
-  if (text) { asking = null; $("text").value = ""; run(T.writing, "/api/assistant/message", { text }); }
+  if (text) { asking = null; $("text").value = ""; typing(); run(T.writing, "/api/assistant/message", { text }); }
 };
 // Dashboard
 
 const WHEN = { week: { day:"numeric", month:"short" }, month: { month:"long", year:"numeric" }, year: { year:"numeric" } };
 const day = (iso, options) => new Date(iso + "T00:00").toLocaleDateString(hindi() ? "hi-IN" : "en-IN", options);
 const money = n => (n < 0 ? "-" : "") + inr(Math.abs(n));
-const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ""; if (cls) e.className = cls; return e; };
 
 async function drawBoard() {
   const r = shown = await (await api(`/api/reports/${period}?offset=${offset}`)).json();

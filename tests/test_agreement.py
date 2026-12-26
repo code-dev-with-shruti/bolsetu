@@ -91,3 +91,18 @@ def test_what_cannot_be_asked(phone, new_phone, entry):
 def test_reset_clears_answers(phone, entry):
     ask(phone, entry, "hi-IN")
     phone.post("/api/reset").raise_for_status()
+
+
+def test_the_conversation_keeps_both_people(phone, entry, tamil):
+    ask(phone, entry)
+    speak(phone, entry)
+    kept = phone.get("/api/conversation").json()["messages"][-3:]
+    assert [(m["speaker"], m["status"]) for m in kept] == [
+        ("bolsetu", "ask"), ("customer", None), ("bolsetu", "agreed")]
+    assert [m["text"] for m in kept[:2]] == [TAMIL, "ஆமாம்"]
+
+
+def test_a_tapped_answer_is_kept_in_their_language(phone, entry, tamil):
+    ask(phone, entry)
+    phone.post(f"{entry}/customer-answer", json={"agreed": False})
+    assert phone.get("/api/conversation").json()["messages"][-2]["text"] == "இல்லை"

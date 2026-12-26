@@ -142,7 +142,7 @@ class Message(Base):
     __tablename__ = "messages"
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("conversation_sessions.id"), index=True)
-    speaker: Mapped[str] = mapped_column(String(10))  # shopkeeper or bolsetu
+    speaker: Mapped[str] = mapped_column(String(10))  # shopkeeper, bolsetu or customer
     text: Mapped[str] = mapped_column(Text)
     text_en: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str | None] = mapped_column(String(10))
