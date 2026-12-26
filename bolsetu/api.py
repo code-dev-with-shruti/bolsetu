@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Optional
 import httpx
 from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
@@ -378,3 +379,6 @@ def health():
 @app.get("/")
 def index():
     return FileResponse(config.ROOT / "static" / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=config.ROOT / "static"))
