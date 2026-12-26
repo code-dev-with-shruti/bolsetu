@@ -1,4 +1,5 @@
-// The khata and the conversation beside it.
+// The khata and the conversation beside it: the mic, reading an entry back, asking the customer,
+// and typing or correcting an entry.
 
 const $ = id => document.getElementById(id);
 const MAX_SECONDS = 12;

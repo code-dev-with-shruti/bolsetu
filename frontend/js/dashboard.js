@@ -1,4 +1,4 @@
-// The dashboard, and starting the page.
+// The dashboard for a week, month or year. Loaded last, so it also starts the page.
 
 const WHEN = { week: { day:"numeric", month:"short" }, month: { month:"long", year:"numeric" }, year: { year:"numeric" } };
 const day = (iso, options) => new Date(iso + "T00:00").toLocaleDateString(hindi() ? "hi-IN" : "en-IN", options);
