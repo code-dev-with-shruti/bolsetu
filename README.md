@@ -173,4 +173,4 @@ Spoken replies are stored on the computer running the app. It is not accounting 
 
 ## Story video
 
-`python make_story.py` adds Sarvam voices to the 15-second story in `video/` (needs `pip install imageio-ffmpeg`, about 0.5 credits).
+[video/story.mp4](video/story.mp4) shows BolSetu in 15 seconds, with a real recording of the app. The story voices were made with Kokoro-82M (Apache 2.0), not Sarvam.
