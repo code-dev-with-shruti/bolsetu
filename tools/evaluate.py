@@ -1,8 +1,8 @@
 """Score how well BolSetu understands a set of shop phrases in several languages.
 
-    python evaluate.py             shows the estimated cost and asks before spending credits
-    python evaluate.py --practice  free, scores the keyword matcher used in practice mode
-    python evaluate.py --voices    says one sentence in all 11 languages, saved in your BolSetu folder
+    python -m tools.evaluate             shows the estimated cost and asks before spending credits
+    python -m tools.evaluate --practice  free, scores the keyword matcher used in practice mode
+    python -m tools.evaluate --voices    says one sentence in all 11 languages, saved in your BolSetu folder
 
 This tests understanding of written phrases. It does not test speech recognition.
 """
