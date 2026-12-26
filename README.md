@@ -170,3 +170,7 @@ This creates a database called `bolsetu`, its tables and its own user, and write
 This is a hackathon prototype with demo data. There is no login: a shop belongs to one browser.
 Recordings go to Sarvam for transcription and are not stored by the app.
 Spoken replies are stored on the computer running the app. It is not accounting or tax software.
+
+## Story video
+
+`python make_story.py` adds Sarvam voices to the 15-second story in `video/` (needs `pip install imageio-ffmpeg`, about 0.5 credits).
