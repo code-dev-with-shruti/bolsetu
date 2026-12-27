@@ -115,6 +115,14 @@ def sarvam_failed(_: Request, exc):
 
 # Sessions
 
+@app.middleware("http")
+async def know_the_visitor(request: Request, call_next):
+    """Lets ai.py count what each browser uses, for VISITOR_CREDIT_LIMIT."""
+    token = request.cookies.get(COOKIE)
+    ai.visitor.set(hashlib.sha256(token.encode()).hexdigest() if token else None)
+    return await call_next(request)
+
+
 def find_session(token):
     if not token:
         return None

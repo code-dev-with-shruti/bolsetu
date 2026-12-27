@@ -1,7 +1,7 @@
 """Database tables. Every shop record carries a business_id."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import (JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text,
+from sqlalchemy import (JSON, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, String, Text,
                         TypeDecorator, UniqueConstraint)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -186,6 +186,14 @@ class Translation(Base):
     __tablename__ = "translations"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)  # Hash of language and text.
     text: Mapped[str] = mapped_column(Text)
+
+
+class VisitorCredit(Base):
+    """What one visitor has used in one day. Kept only when VISITOR_CREDIT_LIMIT is set."""
+    __tablename__ = "visitor_credit"
+    visitor: Mapped[str] = mapped_column(String(64), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    credits: Mapped[float] = mapped_column(Float, default=0)
 
 
 class CreditUse(Base):

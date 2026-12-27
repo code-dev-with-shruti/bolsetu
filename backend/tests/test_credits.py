@@ -87,6 +87,19 @@ def test_bad_model_reply_saves_nothing(phone, live, bad):
     assert phone.get("/api/transactions").json() == []
 
 
+def test_one_visitor_cannot_use_up_the_credits(new_phone, live, monkeypatch):
+    monkeypatch.setattr(config, "VISITOR_CREDIT_LIMIT", 0.1)
+    first, second = new_phone(), new_phone()
+    assert [record(first).status_code for _ in range(3)] == [200, 200, 503]
+    assert "free turns" in record(first).json()["detail"]
+    assert record(second).status_code == 200
+    assert first.get("/api/customers").status_code == 200
+
+
+def test_a_laptop_has_no_visitor_limit(phone, live):
+    assert [record(phone).status_code for _ in range(5)] == [200] * 5
+
+
 def test_model_cannot_use_an_unknown_customer(phone, live):
     live.reply.update(intent="credit_sale", customer_id=99999, amount=500)
     assert phone.say("Ramesh ne 500 ka udhaar liya")["status"] == "question"
