@@ -61,6 +61,7 @@ BolSetu only calls Sarvam when someone speaks, types a request or needs a new se
 - `BOLSETU_MODE=practice` in `.env` turns Sarvam off. Type plain Hinglish such as
   "Ramesh ne 500 ka udhaar liya". A simple keyword matcher stands in for the model, with no voice.
 - `DAILY_CREDIT_LIMIT=50` stops Sarvam calls for the day at that many credits. Saving still works.
+- `VISITOR_CREDIT_LIMIT` does the same for each visitor on a public link. It is off on your own computer.
 - A plain "haan" or "nahi" is matched in our own code, and a sentence spoken once is kept on disk.
 - http://localhost:8000/api/credits shows today's use, estimated from Sarvam's list prices.
 
@@ -74,6 +75,14 @@ Shop records are never kept in git. With no setup, they go to a file in your hom
 
 This creates a database called `bolsetu`, its tables and its own user, and writes the connection to
 `.env`, which git ignores. Open pgAdmin, which comes with PostgreSQL, to look at the tables.
+
+## Put it online
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/code-dev-with-shruti/bolsetu) reads
+`render.yaml` and creates the app and a PostgreSQL database on the free plan. Render asks for your
+Sarvam key; it stays there, not in this repo. Everyone together can use 100 credits a day, and one
+visitor 10. The app sleeps after 15 quiet minutes and then takes about a minute to open. The free
+database expires after 30 days.
 
 ## Tests
 

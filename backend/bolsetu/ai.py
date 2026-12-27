@@ -6,19 +6,21 @@ In practice mode nothing in this module contacts Sarvam.
 import hashlib
 import logging
 import re
+from contextvars import ContextVar
 from datetime import datetime, time, timezone
 
 import httpx
 from sarvamai.core.api_error import ApiError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from . import config, practice, sarvam
 from .db import session
 from .intents import Request
 from .languages import voice
-from .models import IST, CreditUse, Translation
+from .models import IST, CreditUse, Translation, VisitorCredit
 
 log = logging.getLogger("uvicorn.error")
+visitor = ContextVar("visitor", default=None)  # Set for each request in api.py.
 
 
 class Unavailable(Exception):
@@ -43,11 +45,23 @@ def _spend(kind, call, *args):
     if not config.SARVAM_API_KEY:
         raise Unavailable("SARVAM_API_KEY is missing. Add it to the .env file.")
     if spent_today()["spent_today"] >= config.DAILY_CREDIT_LIMIT:
-        raise Unavailable(f"Today's limit of {config.DAILY_CREDIT_LIMIT:g} credits is used up. "
-                          "Raise DAILY_CREDIT_LIMIT in .env to continue.")
+        log.warning("DAILY_CREDIT_LIMIT of %g credits is used up.", config.DAILY_CREDIT_LIMIT)
+        raise Unavailable("Today's Sarvam limit is used up, so BolSetu cannot listen or speak until midnight. "
+                          "Your khata is safe, and you can still add entries with the buttons.")
+    who = (visitor.get(), datetime.now(IST).date()) if config.VISITOR_CREDIT_LIMIT and visitor.get() else None
+    if who:
+        with session() as db:
+            used = db.get(VisitorCredit, who)
+        if used and used.credits >= config.VISITOR_CREDIT_LIMIT:
+            raise Unavailable("You have used today's free turns on this demo. Your khata is safe, and you "
+                              "can still add entries with the buttons.")
     result, cost = call(*args)
     with session() as db:
         db.add(CreditUse(kind=kind, credits=cost))
+        if who and not db.execute(update(VisitorCredit).where(
+                VisitorCredit.visitor == who[0], VisitorCredit.day == who[1])
+                .values(credits=VisitorCredit.credits + cost)).rowcount:
+            db.merge(VisitorCredit(visitor=who[0], day=who[1], credits=cost))
     return result
 
 

@@ -19,6 +19,9 @@ if MODE not in ("live", "practice"):
 # Sarvam calls stop for the day once this many rupees of credits are used.
 DAILY_CREDIT_LIMIT = float(os.environ.get("DAILY_CREDIT_LIMIT") or 50)
 
+# On a public link, the most one visitor can use in a day. 0 means no limit for one person.
+VISITOR_CREDIT_LIMIT = float(os.environ.get("VISITOR_CREDIT_LIMIT") or 0)
+
 # Shop records and saved speech live outside the code folder, so they never reach the repo.
 DATA = Path(os.environ.get("BOLSETU_DATA") or Path.home() / "BolSetu")
 DATA.mkdir(parents=True, exist_ok=True)
