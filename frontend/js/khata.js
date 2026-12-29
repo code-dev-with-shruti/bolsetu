@@ -8,7 +8,7 @@ const inr = n => "₹" + Number(n).toLocaleString("en-IN");
 let language = "hi-IN", languages = [], kinds = [], people = [], goods = [], T = TEXT.hi, period = "month", offset = 0, shown;
 const hindi = () => T === TEXT.hi;
 const named = x => hindi() ? x.name_hi : x.name;
-let recorder, stopTimer, pendingId, saved, asking, amount, seen = {}, turn = 0;
+let recorder, stopTimer, pendingId, saved, asking, asked, amount, seen = {}, turn = 0;
 const player = new Audio();
 const rupees = text => text.match(/₹[\d,]+/)?.[0];
 
@@ -20,7 +20,7 @@ async function api(path, body) {
   const res = await fetch(path, options);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    const error = new Error(typeof err.detail === "string" ? err.detail : "Something went wrong. Check the terminal window.");
+    const error = new Error(typeof err.detail === "string" ? err.detail : "Something went wrong. Please try again.");
     error.heard = err.heard;
     throw error;
   }
@@ -56,12 +56,24 @@ const scallops = from => Array.from({ length: 9 }, (_, i) => `M${i * 80 + from} 
 $("awning").setAttribute("d", scallops(-20));
 $("awningWhite").setAttribute("d", scallops(20));
 
+const own = code => languages.find(l => l.code === code)?.name;
+
+// What both people agreed on, as one slip with both names on it.
+function seal(yes) {
+  $("seal").hidden = !yes || !asked || !amount;
+  if ($("seal").hidden) return;
+  $("sealAmount").textContent = amount;
+  $("sealName").textContent = customerName(asked.customer);
+  $("sealMine").textContent = own(language);
+  $("sealTheirs").textContent = own($("theirs").value);
+  $("sealWords").textContent = $("theirs").value === language ? T.oneLanguage : T.tagline;
+}
+
 // The picture above the words: who is speaking, about how much, and who has agreed.
 function scene(state, amount) {
   $("scene").dataset.state = state;
   $("scene").dataset.amount = amount ? "yes" : "no";
   $("slip").textContent = amount ?? "";
-  const own = code => languages.find(l => l.code === code)?.name;
   $("shopLanguage").textContent = own(language);
   $("theirLanguage").textContent = ["ask", "agreed", "disputed"].includes(state) ? own($("theirs").value) : T.customer;
 }
@@ -259,7 +271,10 @@ function translateScreen() {
   }
   $("language").value = language;
   $("sceneName").textContent = T.scene;
-  if (!turn) { $("say").textContent = T.hello; $("status").textContent = T.tap; scene("idle"); }
+  // Until something is said, the greeting follows the chosen language too.
+  if (!turn || [TEXT.en.hello, TEXT.hi.hello].includes($("say").textContent)) {
+    $("say").textContent = T.hello; $("status").textContent = T.tap; scene("idle");
+  }
 }
 
 async function speak(text, spoken, where = "saying") {
@@ -318,7 +333,7 @@ async function run(label, path, body) {
   status(label, true);
   try {
     const r = await (await api(path, body)).json();
-    if (r.status === "ask") { asking = r; $("heard").textContent = ""; }
+    if (r.status === "ask") { asking = asked = r; $("heard").textContent = ""; }
     else if (r.status !== "unclear") asking = null;
     show(r);
     // Turn the khata to the page that just changed.
@@ -331,6 +346,7 @@ async function run(label, path, body) {
     else if (r.status === "confirm") amount = rupees(r.say_en);
     else if (!["ask", "agreed", "disputed", "unclear"].includes(r.status)) amount = null;
     scene(asking ? "ask" : r.status, amount);
+    seal(r.status === "agreed");
     toEnd();
     $("scene").scrollIntoView({ block: "nearest" });
     return r;
