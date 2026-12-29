@@ -7,7 +7,8 @@ With BolSetu, the shopkeeper says "Ramesh ne 500 ka udhaar liya", hears it read 
 is saved. BolSetu then reads the entry aloud to the customer in the customer's own language, and they
 agree at the counter. **Two people, two languages, one khata.**
 
-**[Watch the 15-second story](docs/story.mp4)**
+**[Try BolSetu live](https://bolsetu.onrender.com)** (no login; the first load can take a minute) or
+**[watch the 15-second story](docs/story.mp4)**
 
 ![The shopkeeper works in English, the customer agreed in Tamil, and the entry is marked "Both agreed"](docs/both-agreed.png)
 
