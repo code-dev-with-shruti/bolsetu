@@ -1,7 +1,7 @@
 // Screen text. Spoken replies come from the server in the chosen language; the screen itself is in
 // Hindi for Hindi, and in English for every other language.
 const TEXT = {
-  en: { name:"BolSetu", tagline:"Just speak. Your khata writes itself.", reset:"Reset demo data", khata:"Khata", board:"Earnings",
+  en: { name:"BolSetu", tagline:"Two people, two languages, one khata", step1:"You speak", step2:"You say yes", step3:"Customer says yes", shopkeeper:"Shopkeeper", oneLanguage:"Both said yes, one khata", reset:"Reset demo data", khata:"Khata", board:"Earnings",
     hello:"Hello! What should I write down?", tap:"Please tap the mic and speak", listening:"Listening. Tap when you finish.",
     writing:"Writing it down…", saving:"Saving…", cancelling:"Cancelling…", mic:"Allow the microphone for this page, then tap again.",
     send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry", addStock:"+ Add stock", newItem:"A new item", itemName:"Name of the item", unit:"Unit", paidFor:"Total price paid ₹ (optional)", save:"Save", addMoney:"Got paid?", gotMoney:"Money received", howMuch:"How much? ₹", lessIsFine:"If they paid less, change the amount.", change:"Edit", note:"Comment", close:"Discard", surely:"Tap again to delete",
@@ -20,7 +20,7 @@ const TEXT = {
     sampleOff:"New shop? See how this looks with made-up entries. ",
     units:{kg:"kg", litre:"litre", packet:"packet", piece:"piece"},
     entry:{ credit_sale:(w, g) => `${w} took credit${g ? ": " + g : ""}`, repayment:w => `${w} paid back`, sale:(w, g) => g ? `Sold ${g}` : "Cash sales", add_stock:(w, g) => `Stock came in: ${g}`, expense:(w, g, c) => `Shop cost: ${c}` } },
-  hi: { name:"बोलसेतु", tagline:"बस बोलिए, खाता अपने आप लिखेगा।", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"कमाई और खर्च",
+  hi: { name:"बोलसेतु", tagline:"दो लोग, दो भाषाएँ, एक खाता", step1:"आप बोलिए", step2:"आपकी हाँ", step3:"ग्राहक की हाँ", shopkeeper:"दुकानदार", oneLanguage:"दोनों की हाँ, एक खाता", reset:"डेमो फिर से शुरू करें", khata:"खाता", board:"कमाई और खर्च",
     hello:"नमस्ते जी! बताइए, क्या लिखना है?", tap:"कृपया माइक दबाकर बोलिए", listening:"जी, सुन रही हूँ। बात पूरी होने पर फिर दबाइए।",
     writing:"लिख रही हूँ…", saving:"सेव हो रहा है…", cancelling:"रद्द हो रहा है…", mic:"इस पेज को माइक की इजाज़त दीजिए, फिर दबाइए।",
     send:"भेजें", type:"या यहाँ लिख दीजिए", sayThis:"ऐसे बोल सकते हैं:", customer:"ग्राहक", scene:"दुकानदार और ग्राहक, बोली के पुल से जुड़े हुए", toReceive:"आपको कुल लेने हैं", owedBy:n => `${n} ${n === 1 ? "ग्राहक" : "ग्राहकों"} से`, pageOwes:"किससे लेना है", pageWritten:"क्या लिखा गया", pageLeft:"सामान कितना बचा", owes:"इनसे लेने हैं", settled:"हिसाब साफ़ है", low:"कम बचा है, मँगवा लीजिए", number:"एंट्री", addStock:"+ सामान जोड़िए", newItem:"नया सामान", itemName:"सामान का नाम", unit:"माप", paidFor:"कुल कितने में खरीदा ₹ (ज़रूरी नहीं)", save:"सेव कीजिए", addMoney:"पैसे मिले?", gotMoney:"पैसे मिले", howMuch:"कितने मिले? ₹", lessIsFine:"कम मिले हों तो रकम बदल दीजिए।", change:"बदलिए", note:"टिप्पणी", close:"रहने दीजिए", surely:"हटाने के लिए फिर दबाइए",
