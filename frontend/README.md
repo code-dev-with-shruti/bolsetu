@@ -8,4 +8,5 @@ install or build. The backend serves it, so start the app from the main folder.
 - `js/text.js`: the words on the screen, in Hindi and English
 - `js/khata.js`: the mic, the khata, and asking the customer
 - `js/dashboard.js`: the week, month and year reports
+- `demo.mp4`: a recording of BolSetu working, linked from the page
 - `fonts/`: Baloo 2 and Mukta

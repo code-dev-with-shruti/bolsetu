@@ -98,6 +98,8 @@ section { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding
 .composer { padding:10px 16px 16px; border-top:1px solid var(--rule); }
 .hint { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0 14px; padding:0 6px 8px; }
 #status { font:700 19px/1.3 var(--title); }
+.watch { padding:7px 14px; border-radius:10px; background:var(--gold-pale); color:var(--ink); font-weight:600; font-size:16px; text-decoration:none; } .watch:hover { background:var(--gold); } #chat:has(#examples[hidden]) .watch { display:none; }
+footer a { color:var(--red-dark); font-weight:600; margin-right:18px; }
 #examples { display:flex; flex-wrap:wrap; gap:8px; } #examples .plain { font-size:16px; padding:8px 14px; }
 #examples p { margin:0; flex-basis:100%; color:var(--soft); }
 form { display:flex; gap:8px; }
