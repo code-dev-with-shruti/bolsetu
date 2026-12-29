@@ -37,6 +37,7 @@ def status(phone):
 
 
 def test_two_people_two_languages_one_entry(phone, entry, tamil):
+    phone.post("/api/language", json={"language": "hi-IN"})
     question = ask(phone, entry)
     assert (question["say"], question["say_language"], question["yes"]) == (TAMIL, "ta-IN", "ஆமாம்")
     assert "₹500" in question["say_hi"] and status(phone) is None

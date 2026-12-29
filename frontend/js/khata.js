@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const MAX_SECONDS = 12;
 const inr = n => "₹" + Number(n).toLocaleString("en-IN");
 
-let language = "hi-IN", languages = [], kinds = [], people = [], goods = [], T = TEXT.hi, period = "month", offset = 0, shown;
+let language = "en-IN", languages = [], kinds = [], people = [], goods = [], T = TEXT.en, period = "month", offset = 0, shown;
 const hindi = () => T === TEXT.hi;
 const named = x => hindi() ? x.name_hi : x.name;
 let recorder, stopTimer, pendingId, saved, asking, asked, amount, seen = {}, turn = 0;

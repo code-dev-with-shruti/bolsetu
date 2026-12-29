@@ -45,6 +45,7 @@ def test_other_shops_are_out_of_reach(phone, new_phone):
 
 
 def test_typed_entry_replaces_a_waiting_one_and_joins_the_conversation(phone):
+    phone.post("/api/language", json={"language": "hi-IN"})
     phone.say("Ramesh ne 500 ka udhaar liya")
     phone.post(f"/api/customers/{customer(phone)['id']}/paid", json={"amount": 200})
     phone.say("haan")

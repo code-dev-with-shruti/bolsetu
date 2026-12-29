@@ -33,7 +33,7 @@ class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
-    preferred_language: Mapped[str] = mapped_column(String(10), default="hi-IN")
+    preferred_language: Mapped[str] = mapped_column(String(10), default="en-IN")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
