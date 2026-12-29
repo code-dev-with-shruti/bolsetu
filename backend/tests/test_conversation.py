@@ -8,7 +8,16 @@ import httpx
 from bolsetu import config, sarvam
 
 
+def test_a_new_shop_opens_in_english_and_keeps_the_chosen_language(phone):
+    assert phone.get("/api/state").json()["language"] == "en-IN"
+    assert phone.say("Ramesh ne 500 ka udhaar liya")["say_language"] == "en-IN"
+    phone.post("/api/language", json={"language": "hi-IN"})
+    phone.post("/api/session")
+    assert phone.get("/api/state").json()["language"] == "hi-IN"
+
+
 def test_everything_said_is_kept(phone):
+    phone.post("/api/language", json={"language": "hi-IN"})
     reply = phone.say("Ramesh ne 500 ka udhaar liya")
     kept = phone.get("/api/conversation").json()
     assert [m["text"] for m in kept["messages"]] == ["Ramesh ne 500 ka udhaar liya", reply["say"]]

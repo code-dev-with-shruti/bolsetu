@@ -1,7 +1,7 @@
 // Screen text. Spoken replies come from the server in the chosen language; the screen itself is in
 // Hindi for Hindi, and in English for every other language.
 const TEXT = {
-  en: { name:"BolSetu", tagline:"Two people, two languages, one khata", watch:"▶ Watch the demo", step1:"You speak", step2:"You say yes", step3:"Customer says yes", shopkeeper:"Shopkeeper", oneLanguage:"Both said yes, one khata", reset:"Reset demo data", khata:"Khata", board:"Earnings",
+  en: { name:"BolSetu", tagline:"Two people, two languages, one khata", watch:"▶ Play the demo", step1:"You speak", step2:"You say yes", step3:"Customer says yes", shopkeeper:"Shopkeeper", oneLanguage:"Both said yes, one khata", reset:"Reset demo data", khata:"Khata", board:"Earnings",
     hello:"Hello! What should I write down?", tap:"Please tap the mic and speak", listening:"Listening. Tap when you finish.",
     writing:"Writing it down…", saving:"Saving…", cancelling:"Cancelling…", mic:"Allow the microphone for this page, then tap again.",
     send:"Send", type:"Or type here", sayThis:"You can say:", customer:"Customer", scene:"A shopkeeper and a customer, joined by a bridge of speech", toReceive:"You will receive", owedBy:n => n === 1 ? "from 1 customer" : `from ${n} customers`, pageOwes:"Who owes me", pageWritten:"What I wrote", pageLeft:"Stock left", owes:"still to pay", settled:"All settled", low:"Running low", number:"Entry", addStock:"+ Add stock", newItem:"A new item", itemName:"Name of the item", unit:"Unit", paidFor:"Total price paid ₹ (optional)", save:"Save", addMoney:"Got paid?", gotMoney:"Money received", howMuch:"How much? ₹", lessIsFine:"If they paid less, change the amount.", change:"Edit", note:"Comment", close:"Discard", surely:"Tap again to delete",
