@@ -8,7 +8,7 @@ is saved. BolSetu then reads the entry aloud to the customer in the customer's o
 agree at the counter. **Two people, two languages, one khata.**
 
 **[Try BolSetu live](https://bolsetu.onrender.com)** (no login; the first load can take a minute) or
-**[watch it working](frontend/demo.mp4)** (90 seconds, narrated). There is also a **[15-second story](docs/story.mp4)**.
+**[watch it working](frontend/demo.mp4)** (84 seconds, narrated). There is also a **[15-second story](docs/story.mp4)**.
 
 ![The shopkeeper works in English, the customer agreed in Tamil, and the entry is marked "Both agreed"](docs/both-agreed.png)
 
