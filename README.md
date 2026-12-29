@@ -7,10 +7,11 @@ With BolSetu, the shopkeeper says "Ramesh ne 500 ka udhaar liya", hears it read 
 is saved. BolSetu then reads the entry aloud to the customer in the customer's own language, and they
 agree at the counter. **Two people, two languages, one khata.**
 
-**[Try BolSetu live](https://bolsetu.onrender.com)** (no login; the first load can take a minute) or
-**[watch it working](frontend/demo.mp4)** (95 seconds, narrated). There is also a **[15-second story](docs/story.mp4)**.
+**[▶ Play the demo](https://bolsetu.onrender.com/static/demo.mp4)** (1:34, narrated) or **[try BolSetu live](https://bolsetu.onrender.com)**
+(no login). The site sleeps when nobody is using it, so the first load can take a minute. If the video is
+slow to open, there is a [copy here on GitHub](frontend/demo.mp4), and a [15-second story](docs/story.mp4).
 
-![The shopkeeper works in English, the customer agreed in Tamil, and the entry is marked "Both agreed"](docs/both-agreed.png)
+[![The shopkeeper works in English, the customer agreed in Tamil, and the entry is marked "Both agreed"](docs/both-agreed.png)](https://bolsetu.onrender.com/static/demo.mp4)
 
 ## What it does
 
