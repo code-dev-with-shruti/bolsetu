@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from datetime import datetime, time, timezone
 
 import httpx
+from pydantic import ValidationError
 from sarvamai.core.api_error import ApiError
 from sqlalchemy import func, select, update
 
@@ -73,8 +74,11 @@ def transcribe(audio, filename, content_type, seconds, keyterms, language="unkno
 def understand(text, question, customers, products):
     if config.MODE == "practice":
         return practice.understand(text, question, customers, products)
-    raw = _spend("understanding", sarvam.understand, text, question, customers, products)
-    return Request.model_validate_json(raw)
+    ask = text, question, customers, products
+    try:
+        return Request.model_validate_json(_spend("understanding", sarvam.understand, *ask))
+    except ValidationError:  # Now and then the model's reply is cut short. A second try is enough.
+        return Request.model_validate_json(_spend("understanding", sarvam.understand, *ask))
 
 
 def in_language(reply, language):

@@ -24,7 +24,9 @@ def voice(code):
 YES = set("हाँ हां हा जी ओके ठीक सही बिल्कुल लिखो लिख haan han haa ha ji yes yeah ok okay theek "
           "thik sahi bilkul likho likh confirm "
           "হ্যাঁ হাঁ হা ঠিক হ্যা હા હાં ಹೌದು ಸರಿ അതെ ശരി हो होय ठिक ହଁ ହଉ ਹਾਂ ਹਾਂਜੀ ਠੀਕ "
-          "ஆமாம் ஆமா ஆம் சரி అవును సరే aamaam aama seri avunu sare houdu athe sheri".split())
+          "ஆமாம் ஆமா ஆம் சரி అవును సరే aamaam aama seri avunu sare houdu athe sheri "
+          # "That is right", as people often add after a yes.
+          "சரிதான் ಸರಿಯಾಗಿದೆ ശരിയാണ് બરાબર बरोबर".split())
 NO = set("नहीं नही ना मत रद्द कैंसिल गलत ग़लत nahi nahin nai na no mat cancel galat "
          "না নয় ના નહીં નહિ ಬೇಡ ಇಲ್ಲ വേണ്ട അല്ല नाही नको ନା ନାହିଁ ਨਹੀਂ ਨਾ "
          "வேண்டாம் இல்லை వద్దు కాదు vendam illai vaddu kaadu beda illa venda".split())
