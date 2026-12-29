@@ -62,6 +62,7 @@ def test_no_marks_the_entry_and_changes_no_money(phone, entry, tamil):
 @pytest.mark.parametrize("heard, expected", [
     ("haan 500 sahi hai", "agreed"), ("हाँ, ₹500", "agreed"), ("haan 300", "unclear"),
     ("kitna?", "unclear"), ("", "unclear"), ("500", "unclear"), ("haan nahi", "disputed"),
+    ("ஆமாம், சரிதான்.", "agreed"), ("சரிதான், 300", "unclear"),
 ])
 def test_only_a_clear_yes_counts(phone, entry, tamil, heard, expected):
     ask(phone, entry)
