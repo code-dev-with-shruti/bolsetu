@@ -84,4 +84,4 @@ Rules:
 Customers: {customers}
 Products: {products}
 
-Return only the JSON object."""
+Return only the JSON object, on one line, with no spaces or line breaks between fields."""

@@ -165,3 +165,12 @@ def test_saving_works_when_translation_fails(phone, live, monkeypatch):
 
 def test_unknown_language_is_refused(phone):
     assert phone.post("/api/language", json={"language": "fr-FR"}).status_code == 422
+
+
+def test_a_reply_cut_short_is_asked_for_again(phone, live, monkeypatch):
+    ramesh = next(c["id"] for c in phone.get("/api/customers").json() if c["name"] == "Ramesh")
+    whole = json.dumps({"intent": "credit_sale", "customer_id": ramesh, "amount": 500})
+    replies = iter(["", whole])
+    monkeypatch.setattr(sarvam, "understand", lambda *_: (next(replies), 0.01))
+    assert phone.say("Ramesh ne 500 ka udhaar liya")["status"] == "confirm"
+    assert next(replies, None) is None
